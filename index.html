@@ -32,6 +32,11 @@ nav button[aria-current=true]{border-top-color:var(--gold);color:#e3cb98}
 .time{font:400 22px/1.1 "DM Serif Display",Georgia,serif}.stop b{font-weight:600;overflow-wrap:anywhere}
 .leg{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:14px;padding:6px 0 6px 96px;flex-wrap:wrap}.leg input{width:66px;margin:0;padding:4px 8px}
 .bad{color:var(--bad);font-weight:500;font-size:14px}.ok{color:var(--gold-ink);font-weight:500}
+#stops .stop{grid-template-columns:84px 1fr 48px}
+.grip{touch-action:none;cursor:grab;padding:0;width:48px;height:48px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.grip svg{pointer-events:none}
+#stops{overflow-anchor:none}#stops.drag{user-select:none;-webkit-user-select:none}#stops.drag .leg,#stops.drag .stop p,#stops.drag .stop .row,#stops.drag .stop .check,#stops.drag .stop .soft{display:none}
+#stops.drag .stop{height:60px;padding:5px 0;align-items:center;background:var(--bg);transition:transform .15s}#stops.drag .stop b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#stops.drag .time{font-size:17px;white-space:nowrap}
+#stops.drag .stop.held{transition:none;position:relative;z-index:4;background:var(--panel);border:2px solid var(--gold);border-radius:10px;cursor:grabbing}#stops .time.warn{color:var(--bad)}
 #map{display:block;width:100%;height:300px;background:var(--panel);border-radius:12px;margin-top:16px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;font-size:15px}
 #toast{position:fixed;left:16px;right:16px;bottom:76px;max-width:560px;margin:auto;background:#1f2e45;color:#fff;border:1px solid var(--gold);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:9}
@@ -61,13 +66,14 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
  <label style="margin-top:12px">Starting from (optional)<input id="start" placeholder="Office or meeting spot, town" autocomplete="off"></label>
  <p class="soft" id="startMsg" role="status"></p>
  <div class="row"><button class="main" id="go">Plan my day</button><button id="reset">Start a new day</button><button id="sample">Load sample day</button></div>
- <p class="soft">Showing Day 0.2</p>
+ <p class="soft">Showing Day 0.3</p>
 </section>
 <section id="day" hidden>
  <svg id="map" role="img" aria-label="Map of the homes in showing order"></svg>
  <p class="soft" id="mapNote"></p>
  <h2 id="dayHead"></h2><p id="daySum"></p><p class="bad" id="dayBad" role="status"></p>
  <div class="row"><button class="main" id="best">Find the best order</button></div>
+ <p class="soft" id="orderNote"></p>
  <div id="stops" style="margin-top:14px"></div>
 </section>
 <section id="send" hidden>
@@ -124,7 +130,7 @@ function bestOrder(){const H=S.homes,n=H.length;if(n<2)return true;
   for(let m=1;m<N;m++)for(let i=0;i<n;i++){const t=T[m*n+i];if(t===Infinity)continue;for(let j=0;j<n;j++){if(m>>j&1)continue;const s=hard?nextStart(t,H[i],H[j]):up5(t+drive(H[i],H[j]));if(hard&&s>hi(H[j]))continue;const k=(m|1<<j)*n+j,e=s+len(H[j]);if(e<T[k]){T[k]=e;P[k]=i}}}
   for(let i=0;i<n;i++){const c=T[(N-1)*n+i]+(S.start.addr?drive(S.start,H[f]):0);if(c<Infinity&&(!best||c<best.c)){const o=[];let m=N-1,k=i;while(k>=0){o.unshift(k);const q=P[m*n+k];m^=1<<k;k=q}best={c,o}}}}
   return best};
- let b=run(true);const ok=!!b;b=b||run(false);S.homes=b.o.map(i=>H[i]);return ok}
+ let b=run(true);const ok=!!b;b=b||run(false);S.homes=b.o.map(i=>H[i]);S.hand=false;return ok}
 
 /* address lookup. Locations stay in memory only and are never saved. */
 async function locate(p){if(p.ll||!p.addr)return;p.msg='Finding…';tell(p);
@@ -158,10 +164,10 @@ function addHomes(list){if(S.sample&&list.length){const was=S;S=fresh(S);toast('
  $('addMsg').textContent=`Added ${got.length} ${got.length===1?'home':'homes'}.`+(isNew.length>room?` The limit is 12 a day, so ${isNew.length-room} didn't fit.`:'')+(list.length>isNew.length?' Duplicates were skipped.':'')}
 /* the agent's own day in a link: #p= (includes private notes) */
 const packDay=()=>({v:1,i:S.id,a:S.agent,p:S.phone,c:S.client,d:S.date,f:S.first,m:S.mins,s:S.start.addr,h:S.homes.map(h=>[h.addr,h.info,h.priv,h.after,h.before,h.mins,h.lock]),l:Object.entries(S.legs).map(([k,v])=>[...k.split('>').map(x=>S.homes.findIndex(h=>h.id===x)),v]).filter(x=>x[1]>=0)
- ,k:S.homes.map(h=>h.id)});
+ ,k:S.homes.map(h=>h.id),o:S.hand?1:0});
 const myLink=()=>location.href.split('#')[0]+'#p='+enc(packDay());
 function unpackDay(o){const str=x=>String(x??'').slice(0,500),tm=x=>/^\d\d:\d\d$/.test(x)?x:'',num=(x,a,b)=>x===''||x==null||!isFinite(x)?null:Math.min(b,Math.max(a,Math.round(+x))),okId=x=>/^\w{3,12}$/.test(x);
- if(!Array.isArray(o?.h)||!o.h.length)throw 0;const d=fresh();if(okId(o.i))d.id=o.i;d.agent=str(o.a);d.phone=str(o.p);d.client=str(o.c);if(/^\d{4}-\d\d-\d\d$/.test(o.d))d.date=o.d;d.first=tm(o.f)||'10:00';d.mins=num(o.m,5,180)??20;d.start.addr=str(o.s);
+ if(!Array.isArray(o?.h)||!o.h.length)throw 0;const d=fresh();if(okId(o.i))d.id=o.i;d.agent=str(o.a);d.phone=str(o.p);d.client=str(o.c);if(/^\d{4}-\d\d-\d\d$/.test(o.d))d.date=o.d;d.first=tm(o.f)||'10:00';d.mins=num(o.m,5,180)??20;d.start.addr=str(o.s);d.hand=!!o.o;
  d.homes=o.h.slice(0,12).map((x,i)=>{const h=home(str(x[0]),str(x[1]));if(okId(o.k?.[i]))h.id=o.k[i];h.priv=str(x[2]);h.after=tm(x[3]);h.before=tm(x[4]);h.mins=num(x[5],5,180)??'';h.lock=num(x[6],0,2880);return h});
  for(const [a,b,v] of Array.isArray(o.l)?o.l:[]){const A=a===-1?d.start:d.homes[a],B=d.homes[b];if(A&&B&&num(v,0,240)!=null)d.legs[A.id+'>'+B.id]=num(v,0,240)}return d}
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,inApp=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
@@ -187,25 +193,43 @@ function fromMls(t){const R=parse(t),H=(R.shift()||[]).map(x=>x.toLowerCase().re
  return R.map(r=>{const g=k=>c[k]<0?'':(r[c[k]]||'').trim(),street=g('st')?[g('no'),g('dir'),g('st'),g('suf')].filter(Boolean).join(' '):g('ad');if(!street)return null;const p=+g('pr').replace(/[^\d.]/g,''),b=(+g('fb')||0)+(+g('hb')||0)/2;
   return home(street+(g('un')&&!/unit|#/i.test(street)?', Unit '+g('un'):'')+(g('tw')&&!street.toLowerCase().includes(g('tw').toLowerCase())?', '+g('tw'):'')+(g('state')&&g('state')!=='MA'?', '+g('state'):''),[p?'$'+p.toLocaleString('en-US'):'',+g('bd')?+g('bd')+' bed':'',b?b+' bath':''].filter(Boolean).join(' · '))}).filter(Boolean)}
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const L=fromMls(await f.text());if(L.length)addHomes(L);else $('addMsg').textContent="No addresses found in that file. It needs street number, street name and town columns."}catch(x){$('addMsg').textContent="That file couldn't be read. Try a CSV export."}};
-$('go').onclick=async()=>{if(takePaste()<0)return;if(!S.homes.length){$('addMsg').textContent='Add at least one home first.';return}$('go').disabled=true;$('go').textContent='Planning…';await locateAll();const ok=bestOrder();$('go').disabled=false;$('go').textContent='Plan my day';save();go('day');if(!ok)toast("The time limits can't all be met. Homes to fix are marked.")};
+$('go').onclick=async()=>{if(takePaste()<0)return;if(!S.homes.length){$('addMsg').textContent='Add at least one home first.';return}if(S.hand&&S.homes.length>1)askFirst(()=>{planDay(true)},()=>{planDay(false)});else planDay(true)};
+async function planDay(sort){$('go').disabled=true;$('go').textContent='Planning…';await locateAll();const ok=!sort||bestOrder();$('go').disabled=false;$('go').textContent='Plan my day';save();go('day');if(!ok)toast("The time limits can't all be met. Homes to fix are marked.")}
 $('reset').onclick=()=>{undoable('New day started');S=fresh(S);$('addMsg').textContent='';save();drawPlan()};
 $('sample').onclick=()=>{undoable('Sample day loaded');S=sample();bestOrder();save();go('day')};
 
 /* day */
 function drawDay(){const D=schedule(),n=D.length;$('dayHead').textContent=nice(S.date);
- if(!n){$('daySum').textContent='Add homes on the Plan tab to see your day.';$('stops').innerHTML='';$('dayBad').textContent='';$('best').hidden=true;$('map').style.display='none';$('mapNote').textContent='';return}
- $('best').hidden=n<2;$('map').style.display='';const drv=D.reduce((a,d)=>a+(d.drv||0),0),conf=S.homes.filter(h=>h.lock!=null).length;
+ if(!n){$('daySum').textContent='Add homes on the Plan tab to see your day.';$('stops').innerHTML='';$('dayBad').textContent='';$('best').hidden=true;$('orderNote').textContent='';$('map').style.display='none';$('mapNote').textContent='';return}
+ $('best').hidden=n<2;$('orderNote').textContent=n<2?'':(S.hand?'Your own order. ':'')+'Drag the lines beside a home to move it. The times adjust as you go.';$('map').style.display='';const drv=D.reduce((a,d)=>a+(d.drv||0),0),conf=S.homes.filter(h=>h.lock!=null).length;
  $('daySum').textContent=`${n} ${n===1?'home':'homes'}, ${clock(D[0].st)} to ${clock(D[n-1].end)}. About ${drv} minutes of driving. ${conf} of ${n} confirmed.`;
  const L=D.filter(d=>d.late).length;$('dayBad').textContent=L?`${L} ${L===1?'home misses its':'homes miss their'} time limit. Move it, change the limit or start earlier.`:'';
  $('stops').innerHTML=D.map((d,i)=>{const a=i?D[i-1].h:S.start,gap=i?d.st-D[i-1].end-d.drv:0;return (d.drv!=null?`<div class="leg">${i?'':`Leave ${esc(S.start.addr)} by ${clock(d.st-d.drv)}. `}Drive <input type="number" min="0" max="240" id="l-${i}" data-leg="${a.id}>${d.h.id}" value="${d.drv}" aria-label="Drive minutes to ${esc(d.h.addr)}"> min${gap>=15?`, then ${gap} min free`:''}</div>`:'')+
  `<div class="stop" data-id="${d.h.id}"><div><div class="time">${clock(d.st)}</div><div class="soft">to ${clock(d.end)}</div></div><div><b>${i+1}. ${esc(d.h.addr)}</b>${d.h.info?`<p class="soft">${esc(d.h.info)}</p>`:''}${d.late?`<p class="bad">Needs to start by ${clock(hi(d.h))}</p>`:''}${d.h.ll||!d.h.msg||d.h.msg==='Finding…'?'':'<p class="bad">Not found on the map, so its drive times are guesses.</p>'}${d.h.priv?`<p class="soft">Private: ${esc(d.h.priv)}</p>`:''}
  <label class="check"><input type="checkbox" id="k-${d.h.id}" data-lock="${d.st}" ${d.h.lock!=null?'checked':''}>${d.h.lock!=null?`<span class="ok">Confirmed for ${clock(d.h.lock)}</span>`:'Confirmed, keep this time'}</label>
- <div class="row"><a class="btn" target="_blank" rel="noopener" href="${mapUrl(d.h.addr)}">Directions</a><button data-mv="-1" ${i?'':'disabled'} aria-label="Move ${esc(d.h.addr)} earlier">Earlier</button><button data-mv="1" ${i<n-1?'':'disabled'} aria-label="Move ${esc(d.h.addr)} later">Later</button></div></div></div>`}).join('');drawMap()}
+ <div class="row"><a class="btn" target="_blank" rel="noopener" href="${mapUrl(d.h.addr)}">Directions</a><button data-mv="-1" ${i?'':'disabled'} aria-label="Move ${esc(d.h.addr)} earlier">Earlier</button><button data-mv="1" ${i<n-1?'':'disabled'} aria-label="Move ${esc(d.h.addr)} later">Later</button></div></div>${n>1?`<button class="grip" aria-label="Drag to move ${esc(d.h.addr)}, or use the up and down arrow keys"><svg width="22" height="16" viewBox="0 0 22 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2h18M2 8h18M2 14h18"/></svg></button>`:''}</div>`}).join('');drawMap()}
 const inState=a=>/\b(MA|NH|RI|CT|ME|VT|NY|Massachusetts)\b/.test(a)?a:a+', MA';
 const mapUrl=a=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(inState(a)),appleUrl=a=>'https://maps.apple.com/?daddr='+encodeURIComponent(inState(a));
-$('stops').addEventListener('change',e=>{const t=e.target;if(t.dataset.leg){const v=t.value===''?null:Math.min(240,Math.max(0,Math.round(+t.value)));if(v==null)delete S.legs[t.dataset.leg];else S.legs[t.dataset.leg]=v}else if(t.dataset.lock){S.homes.find(h=>h.id===t.closest('[data-id]').dataset.id).lock=t.checked?+t.dataset.lock:null}save();setTimeout(()=>view==='day'&&drawDay(),250)});
-$('stops').addEventListener('click',e=>{const v=+e.target.dataset.mv;if(!v)return;const i=S.homes.findIndex(h=>h.id===e.target.closest('[data-id]').dataset.id),H=S.homes;if(!H[i+v])return;[H[i],H[i+v]]=[H[i+v],H[i]];save();drawDay()});
-$('best').onclick=async()=>{await locateAll();undoable('Best order found');clone();const ok=bestOrder();save();drawDay();if(!ok)toast("The time limits can't all be met. Homes to fix are marked.")};
+$('stops').addEventListener('change',e=>{const t=e.target;if(t.dataset.leg){const v=t.value===''?null:Math.min(240,Math.max(0,Math.round(+t.value)));if(v==null)delete S.legs[t.dataset.leg];else S.legs[t.dataset.leg]=v}else if(t.dataset.lock){S.homes.find(h=>h.id===t.closest('[data-id]').dataset.id).lock=t.checked?+t.dataset.lock:null}save();setTimeout(()=>view==='day'&&!D&&drawDay(),250)});
+$('stops').addEventListener('click',e=>{const v=+e.target.dataset.mv;if(!v)return;const i=S.homes.findIndex(h=>h.id===e.target.closest('[data-id]').dataset.id),H=S.homes;if(!H[i+v])return;[H[i],H[i+v]]=[H[i+v],H[i]];S.hand=true;save();drawDay()});
+/* drag and drop: homes shrink to one line each while one is being moved */
+let D=null;
+function moved(from,to){const H=[...S.homes];H.splice(to,0,H.splice(from,1)[0]);return H}
+function dragTo(){const y=D.y,h=60,top=D.box.getBoundingClientRect().top+D.pad;D.to=Math.min(D.els.length-1,Math.max(0,Math.floor((y-top)/h)));
+ D.els.forEach((e,i)=>{e.style.transform=i===D.from?`translateY(${y-top-i*h-h/2}px)`:i>D.from&&i<=D.to?`translateY(${-h}px)`:i<D.from&&i>=D.to?`translateY(${h}px)`:''});
+ if(D.to!==D.last){D.last=D.to;const was=S.homes;S.homes=moved(D.from,D.to);for(const x of schedule()){const t=D.els.find(e=>e.dataset.id===x.h.id).querySelector('.time');t.textContent=clock(x.st);t.classList.toggle('warn',x.late)}S.homes=was}}
+function autoScroll(){if(!D)return;const b=innerHeight-100,top=D.box.getBoundingClientRect().top+D.pad,v=D.y<70&&top<70?-9:D.y>b&&top+D.els.length*60>b?9:0;if(v){scrollBy(0,v);dragTo()}D.raf=requestAnimationFrame(autoScroll)}
+function endDrag(drop){if(!D)return;const {from,to}=D;cancelAnimationFrame(D.raf);D.box.classList.remove('drag');D.box.style.minHeight=D.box.style.paddingTop='';D=null;
+ if(drop&&to!==from){const id=S.homes[from].id;undoable('Home moved to stop '+(to+1));clone();S.homes=moved(from,to);S.hand=true;save();drawDay();document.querySelector(`#stops [data-id="${id}"]`).scrollIntoView({block:'center'})}else drawDay()}
+$('stops').addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g||D||e.button)return;e.preventDefault();const box=$('stops'),els=[...box.querySelectorAll('.stop')],el=g.closest('.stop'),from=els.indexOf(el);
+ $('toast').hidden=true;box.style.minHeight=box.offsetHeight+'px';box.classList.add('drag');el.classList.add('held');D={box,els,from,to:from,last:from,y:e.clientY,pid:e.pointerId,pad:0};
+ const off=()=>box.getBoundingClientRect().top+from*60+30-e.clientY;scrollBy(0,off());D.pad=Math.max(0,-off());box.style.paddingTop=D.pad+'px';try{g.setPointerCapture(e.pointerId)}catch(x){}dragTo();D.raf=requestAnimationFrame(autoScroll)});
+addEventListener('pointermove',e=>{if(D&&e.pointerId===D.pid){D.y=e.clientY;dragTo()}});addEventListener('pointerup',e=>D&&e.pointerId===D.pid&&endDrag(true));addEventListener('pointercancel',e=>D&&e.pointerId===D.pid&&endDrag(false));
+$('stops').addEventListener('contextmenu',e=>e.target.closest('.grip')&&e.preventDefault());
+$('stops').addEventListener('keydown',e=>{if(D&&e.key==='Escape')return endDrag(false);const v={ArrowUp:-1,ArrowDown:1}[e.key];if(!v||!e.target.closest('.grip'))return;e.preventDefault();const id=e.target.closest('.stop').dataset.id,i=S.homes.findIndex(h=>h.id===id);if(!S.homes[i+v])return;S.homes=moved(i,i+v);S.hand=true;save();drawDay();document.querySelector(`#stops [data-id="${id}"] .grip`).focus()});
+const askFirst=(yes,no)=>card('You arranged these homes yourself. Keep your order, or let the app choose the quickest one?',[['Keep my order',no,true],['Find the best order',yes]]);
+$('best').onclick=()=>S.hand?askFirst(findBest,()=>{}):findBest();
+async function findBest(){await locateAll();undoable('Best order found');clone();const ok=bestOrder();save();drawDay();if(!ok)toast("The time limits can't all be met. Homes to fix are marked.")}
 function drawMap(){const el=$('map'),W=el.clientWidth||340,Ht=300,P=[...(S.start.ll?[{ll:S.start.ll,t:'S'}]:[]),...S.homes.map((h,i)=>({ll:h.ll,t:i+1}))].filter(p=>p.ll);
  $('mapNote').textContent=!P.length?'':HOSTED?'Lines show the order, not the roads. Drive times are estimates. Map: Powered by Esri.':'Pins show where the homes sit relative to each other. The street map appears in the phone version. Drive times are estimates.';
  if(!P.length){el.style.display='none';return}
@@ -247,7 +271,7 @@ function drawClient(T,prev){const K='showing-notes-'+T.i,N=load(K,{}),R=['Love i
  if(prev)$('back').onclick=()=>show();scrollTo(0,0)}
 
 function show(){$('clientView').hidden=true;$('nav').hidden=false;$('title').textContent='Showing Day';$('sub').textContent='Your showings, in the right order and on time.';for(const s of ['plan','day','send'])$(s).hidden=s!==view;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view));({plan:drawPlan,day:drawDay,send:drawSend})[view]()}
-function go(v){view=v;show();scrollTo(0,0)}
+function go(v){$('incoming').hidden=true;view=v;show();scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));addEventListener('resize',()=>view==='day'&&!$('day').hidden&&drawMap());
 function boot(){const m=location.hash.match(/^#t=([\w-]+)/);if(m){try{const T=dec(m[1]);if(!Array.isArray(T.h)||!T.h.length)throw 0;drawClient(T);return}catch(e){toast("This link is incomplete. Ask your agent to send it again.")}}
  const s=load('showing-day',null);if(s&&Array.isArray(s.homes)&&s.start){S={...fresh(),...s};view=S.homes.length?'day':'plan'}else if(!HOSTED){S=sample();bestOrder();view='day'}
