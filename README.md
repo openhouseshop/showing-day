@@ -1,4 +1,4 @@
-# Showing Day (prototype 0.3)
+# Showing Day (prototype 0.4)
 
 Plans a day of showings: best order, timed itinerary, map, and a client page with directions and notes.
 

@@ -66,7 +66,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
  <label style="margin-top:12px">Starting from (optional)<input id="start" placeholder="Office or meeting spot, town" autocomplete="off"></label>
  <p class="soft" id="startMsg" role="status"></p>
  <div class="row"><button class="main" id="go">Plan my day</button><button id="reset">Start a new day</button><button id="sample">Load sample day</button></div>
- <p class="soft">Showing Day 0.3</p>
+ <p class="soft">Showing Day 0.4</p>
 </section>
 <section id="day" hidden>
  <svg id="map" role="img" aria-label="Map of the homes in showing order"></svg>
@@ -83,11 +83,17 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
  <div class="row"><button class="main" id="mailMe">Email it to myself</button><button id="copyMe">Copy my link</button></div>
  <p class="soft">On an iPhone with the Home Screen app: copy the link, open the app and paste it into the address box. This link includes your private notes, so don't send it to clients.</p></div>
  <h2>Client page</h2>
- <p>Your client taps one link to see the day, get directions, and rate and take notes on each home. No app or sign-in needed.</p>
+ <p>Your client taps one link to see the day, get directions, open each listing, and rate and take notes. No app or sign-in needed.</p>
  <div class="row"><button class="main" id="shareLink">Send client page</button><button id="copyLink">Copy link</button><button id="preview">See what they'll see</button></div>
  <p class="soft" id="linkNote"></p>
+ <h2>MLS sheets (PDF)</h2>
+ <p>Add the PDFs from your MLS, then send them in a text or email. One PDF with every home works too.</p>
+ <div id="pdfs"></div>
+ <div class="row"><button id="addPdf">Add PDFs</button><button class="main" id="sharePdf" hidden>Send PDFs</button><input type="file" id="pdfFile" accept="application/pdf,.pdf" multiple hidden></div>
+ <p class="soft">Use the client version, without agent-only remarks or showing instructions. PDFs stay on this device and go as attachments, not on the client page, so add them on the device you'll send from.</p>
  <h2>Simple list</h2>
  <label class="check"><input type="checkbox" id="maps" checked>Add a directions link for each home</label>
+ <label class="check"><input type="checkbox" id="lists" checked>Add the listing links you pasted</label>
  <textarea id="msg" rows="12" readonly aria-label="Itinerary message"></textarea>
  <div class="row"><button class="main" id="shareMsg">Send list</button><button id="copyMsg">Copy list</button></div>
  <p class="soft">Your private notes are never included in the list or the client page.</p>
@@ -107,7 +113,7 @@ const clock=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const nice=s=>{const [y,m,d]=String(s).split('-').map(Number);return y&&m&&d?new Date(y,m-1,d).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}):'Date to be set'};
 const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return iso(d)};
-const home=(addr,info='',ll=null)=>({id:uid(),addr,info,ll,mins:'',after:'',before:'',lock:null,priv:''});
+const home=(addr,info='',ll=null)=>({id:uid(),addr,info,ll,mins:'',after:'',before:'',lock:null,priv:'',url:''});
 const fresh=(o={})=>({id:uid(),agent:o.agent||'',phone:o.phone||'',client:'',date:tomorrow(),first:'10:00',mins:20,start:{id:'start',addr:'',ll:null},homes:[],legs:{},sample:false});
 function sample(){const s=fresh(S);s.sample=true;s.client='Alex';s.agent=s.agent||'Jordan';
  s.start={id:'start',addr:'1 Office Square, Pembroke',ll:[42.0715,-70.8092]};
@@ -152,9 +158,11 @@ const undoable=t=>{const was=S;toast(t,()=>{S=was;save();show()})},clone=()=>{S=
 function drawPlan(){for(const k of ['date','first','mins','client','agent','phone'])$(k).value=S[k];$('start').value=S.start.addr;tell(S.start);
  $('sampleNote').hidden=!S.sample;$('sampleNote').textContent='Sample day with made-up homes. Tap "Start a new day" to enter your own.';
  $('homes').innerHTML=S.homes.map((h,i)=>`<div class="card" data-id="${h.id}"><label>Home ${i+1}<input id="a-${h.id}" data-k="addr" value="${esc(h.addr)}"></label>${h.info?`<p class="soft">${esc(h.info)}</p>`:''}<p class="soft" id="m-${h.id}">${esc(h.msg||'')}</p>
+ <label>Listing link (optional)<input id="u-${h.id}" data-k="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Paste a Realtor.com link" value="${esc(h.url||'')}"></label><div class="row"><a class="btn" target="_blank" rel="noopener" id="f-${h.id}" href="${esc(findUrl(h.addr))}">Find on Realtor.com</a></div>
  <details><summary>Time limits and private note</summary><div class="two"><label>Not before<input type="time" id="b-${h.id}" data-k="after" value="${esc(h.after)}"></label><label>Start no later than<input type="time" id="c-${h.id}" data-k="before" value="${esc(h.before)}"></label><label>Minutes here<input type="number" id="d-${h.id}" min="5" max="180" data-k="mins" placeholder="${esc(S.mins)}" value="${esc(h.mins)}"></label></div>
  <label style="margin-top:12px">Private note, only you see this<textarea id="n-${h.id}" data-k="priv" rows="2">${esc(h.priv)}</textarea></label></details><div class="row"><button data-act="del">Remove</button></div></div>`).join('')||''}
-$('homes').addEventListener('change',e=>{const id=e.target.closest('[data-id]')?.dataset.id,h=S.homes.find(x=>x.id===id),k=e.target.dataset.k;if(!h||!k)return;h[k]=e.target.value.trim();if(k==='addr'){h.ll=null;h.info='';for(const l in S.legs)if(l.includes(h.id))delete S.legs[l];locate(h)}save()});
+$('homes').addEventListener('change',e=>{const id=e.target.closest('[data-id]')?.dataset.id,h=S.homes.find(x=>x.id===id),k=e.target.dataset.k;if(!h||!k)return;if(k==='url'){const u=cleanUrl(e.target.value);if(e.target.value.trim()&&!u)toast('That is not a web link. Copy it from the listing page.');h.url=u;e.target.value=u;save();return}
+ h[k]=e.target.value.trim();if(k==='addr'){$('f-'+h.id).href=findUrl(h.addr);if(h.url){h.url='';$('u-'+h.id).value='';toast('Address changed, so its listing link was cleared.')}h.ll=null;h.info='';for(const l in S.legs)if(l.includes(h.id))delete S.legs[l];locate(h)}save()});
 $('homes').addEventListener('click',e=>{if(e.target.dataset.act!=='del')return;const id=e.target.closest('[data-id]').dataset.id;undoable('Home removed');clone();S.homes=S.homes.filter(h=>h.id!==id);save();drawPlan()});
 for(const k of ['date','first','mins','client','agent','phone'])$(k).addEventListener('change',()=>{S[k]=$(k).value;save();if(view==='send')$('msg').value=listText()});
 $('start').addEventListener('change',()=>{S.start={id:'start',addr:$('start').value.trim(),ll:null};for(const l in S.legs)if(l.startsWith('start>'))delete S.legs[l];tell(S.start);locate(S.start);save()});
@@ -163,12 +171,12 @@ function addHomes(list){if(S.sample&&list.length){const was=S;S=fresh(S);toast('
  S.homes.push(...got);save();drawPlan();got.forEach(locate);
  $('addMsg').textContent=`Added ${got.length} ${got.length===1?'home':'homes'}.`+(isNew.length>room?` The limit is 12 a day, so ${isNew.length-room} didn't fit.`:'')+(list.length>isNew.length?' Duplicates were skipped.':'')}
 /* the agent's own day in a link: #p= (includes private notes) */
-const packDay=()=>({v:1,i:S.id,a:S.agent,p:S.phone,c:S.client,d:S.date,f:S.first,m:S.mins,s:S.start.addr,h:S.homes.map(h=>[h.addr,h.info,h.priv,h.after,h.before,h.mins,h.lock]),l:Object.entries(S.legs).map(([k,v])=>[...k.split('>').map(x=>S.homes.findIndex(h=>h.id===x)),v]).filter(x=>x[1]>=0)
+const packDay=()=>({v:1,i:S.id,a:S.agent,p:S.phone,c:S.client,d:S.date,f:S.first,m:S.mins,s:S.start.addr,h:S.homes.map(h=>[h.addr,h.info,h.priv,h.after,h.before,h.mins,h.lock,shortU(h.url)]),l:Object.entries(S.legs).map(([k,v])=>[...k.split('>').map(x=>S.homes.findIndex(h=>h.id===x)),v]).filter(x=>x[1]>=0)
  ,k:S.homes.map(h=>h.id),o:S.hand?1:0});
 const myLink=()=>location.href.split('#')[0]+'#p='+enc(packDay());
 function unpackDay(o){const str=x=>String(x??'').slice(0,500),tm=x=>/^\d\d:\d\d$/.test(x)?x:'',num=(x,a,b)=>x===''||x==null||!isFinite(x)?null:Math.min(b,Math.max(a,Math.round(+x))),okId=x=>/^\w{3,12}$/.test(x);
  if(!Array.isArray(o?.h)||!o.h.length)throw 0;const d=fresh();if(okId(o.i))d.id=o.i;d.agent=str(o.a);d.phone=str(o.p);d.client=str(o.c);if(/^\d{4}-\d\d-\d\d$/.test(o.d))d.date=o.d;d.first=tm(o.f)||'10:00';d.mins=num(o.m,5,180)??20;d.start.addr=str(o.s);d.hand=!!o.o;
- d.homes=o.h.slice(0,12).map((x,i)=>{const h=home(str(x[0]),str(x[1]));if(okId(o.k?.[i]))h.id=o.k[i];h.priv=str(x[2]);h.after=tm(x[3]);h.before=tm(x[4]);h.mins=num(x[5],5,180)??'';h.lock=num(x[6],0,2880);return h});
+ d.homes=o.h.slice(0,12).map((x,i)=>{const h=home(str(x[0]),str(x[1]));if(okId(o.k?.[i]))h.id=o.k[i];h.priv=str(x[2]);h.after=tm(x[3]);h.before=tm(x[4]);h.mins=num(x[5],5,180)??'';h.lock=num(x[6],0,2880);h.url=longU(x[7]);return h});
  for(const [a,b,v] of Array.isArray(o.l)?o.l:[]){const A=a===-1?d.start:d.homes[a],B=d.homes[b];if(A&&B&&num(v,0,240)!=null)d.legs[A.id+'>'+B.id]=num(v,0,240)}return d}
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,inApp=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 function card(text,btns){const e=$('incoming');e.textContent='';const t=document.createElement('p');t.textContent=text;const r=document.createElement('div');r.className='row';for(const [label,fn,main] of btns){const b=document.createElement('button');b.textContent=label;if(main)b.className='main';b.onclick=()=>{if(fn()!==false)e.hidden=true};r.append(b)}e.append(t,r);e.hidden=false;scrollTo(0,0)}
@@ -207,7 +215,13 @@ function drawDay(){const D=schedule(),n=D.length;$('dayHead').textContent=nice(S
  $('stops').innerHTML=D.map((d,i)=>{const a=i?D[i-1].h:S.start,gap=i?d.st-D[i-1].end-d.drv:0;return (d.drv!=null?`<div class="leg">${i?'':`Leave ${esc(S.start.addr)} by ${clock(d.st-d.drv)}. `}Drive <input type="number" min="0" max="240" id="l-${i}" data-leg="${a.id}>${d.h.id}" value="${d.drv}" aria-label="Drive minutes to ${esc(d.h.addr)}"> min${gap>=15?`, then ${gap} min free`:''}</div>`:'')+
  `<div class="stop" data-id="${d.h.id}"><div><div class="time">${clock(d.st)}</div><div class="soft">to ${clock(d.end)}</div></div><div><b>${i+1}. ${esc(d.h.addr)}</b>${d.h.info?`<p class="soft">${esc(d.h.info)}</p>`:''}${d.late?`<p class="bad">Needs to start by ${clock(hi(d.h))}</p>`:''}${d.h.ll||!d.h.msg||d.h.msg==='Finding…'?'':'<p class="bad">Not found on the map, so its drive times are guesses.</p>'}${d.h.priv?`<p class="soft">Private: ${esc(d.h.priv)}</p>`:''}
  <label class="check"><input type="checkbox" id="k-${d.h.id}" data-lock="${d.st}" ${d.h.lock!=null?'checked':''}>${d.h.lock!=null?`<span class="ok">Confirmed for ${clock(d.h.lock)}</span>`:'Confirmed, keep this time'}</label>
- <div class="row"><a class="btn" target="_blank" rel="noopener" href="${mapUrl(d.h.addr)}">Directions</a><button data-mv="-1" ${i?'':'disabled'} aria-label="Move ${esc(d.h.addr)} earlier">Earlier</button><button data-mv="1" ${i<n-1?'':'disabled'} aria-label="Move ${esc(d.h.addr)} later">Later</button></div></div>${n>1?`<button class="grip" aria-label="Drag to move ${esc(d.h.addr)}, or use the up and down arrow keys"><svg width="22" height="16" viewBox="0 0 22 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2h18M2 8h18M2 14h18"/></svg></button>`:''}</div>`}).join('');drawMap()}
+ <div class="row"><a class="btn" target="_blank" rel="noopener" href="${mapUrl(d.h.addr)}">Directions</a>${listBtn(d.h.url,d.h.addr)}<button data-mv="-1" ${i?'':'disabled'} aria-label="Move ${esc(d.h.addr)} earlier">Earlier</button><button data-mv="1" ${i<n-1?'':'disabled'} aria-label="Move ${esc(d.h.addr)} later">Later</button></div></div>${n>1?`<button class="grip" aria-label="Drag to move ${esc(d.h.addr)}, or use the up and down arrow keys"><svg width="22" height="16" viewBox="0 0 22 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2h18M2 8h18M2 14h18"/></svg></button>`:''}</div>`}).join('');drawMap()}
+/* listing links: the exact page if the agent pasted one, otherwise a web search */
+function cleanUrl(t){const m=String(t||'').match(/https?:\/\/[^\s<>"']+/i)||String(t||'').trim().match(/^(www\.)?[\w-]+(\.[\w-]+)+\/\S*$/);if(!m)return '';try{const u=new URL(/^http/i.test(m[0])?m[0]:'https://'+m[0]);if(!/^https?:$/.test(u.protocol))return '';if(/(^|\.)(realtor|zillow|redfin)\.com$/i.test(u.hostname))u.search=u.hash='';return u.href.slice(0,400)}catch(e){return ''}}
+const findUrl=a=>'https://www.google.com/search?q='+encodeURIComponent(inState(a)+' realtor.com');
+const site=u=>{const h=new URL(u).hostname;return /(^|\.)realtor\.com$/.test(h)?'View on Realtor.com':/(^|\.)zillow\.com$/.test(h)?'View on Zillow':/(^|\.)redfin\.com$/.test(h)?'View on Redfin':'View listing'};
+const listBtn=(u,a)=>`<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(u||findUrl(a))}">${u?site(u):'Find listing online'}</a>`;
+const RD='https://www.realtor.com/realestateandhomes-detail/',shortU=u=>u&&u.startsWith(RD)?'~'+u.slice(RD.length):u||'',longU=u=>cleanUrl(String(u||'').replace(/^~/,RD));
 const inState=a=>/\b(MA|NH|RI|CT|ME|VT|NY|Massachusetts)\b/.test(a)?a:a+', MA';
 const mapUrl=a=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(inState(a)),appleUrl=a=>'https://maps.apple.com/?daddr='+encodeURIComponent(inState(a));
 $('stops').addEventListener('change',e=>{const t=e.target;if(t.dataset.leg){const v=t.value===''?null:Math.min(240,Math.max(0,Math.round(+t.value)));if(v==null)delete S.legs[t.dataset.leg];else S.legs[t.dataset.leg]=v}else if(t.dataset.lock){S.homes.find(h=>h.id===t.closest('[data-id]').dataset.id).lock=t.checked?+t.dataset.lock:null}save();setTimeout(()=>view==='day'&&!D&&drawDay(),250)});
@@ -241,8 +255,8 @@ function drawMap(){const el=$('map'),W=el.clientWidth||340,Ht=300,P=[...(S.start
 
 /* send */
 const by=()=>[S.agent,S.phone].filter(Boolean).join(', ');
-function listText(){const D=schedule();if(!D.length)return 'Add homes on the Plan tab first.';return `Hi${S.client?' '+S.client:''}, here's our plan for ${nice(S.date)}:\n\n`+D.map((d,i)=>`${clock(d.st)}  ${d.h.addr}`+($('maps').checked?`\nDirections: ${mapUrl(d.h.addr)}\n`:'')).join('\n').trim()+`\n\nWe'll spend about ${S.mins} minutes at each home. Times can shift a little on the day.`+(by()?'\n\n'+by():'')}
-const pack=()=>({v:1,i:S.id,a:S.agent,p:S.phone,c:S.client,d:S.date,h:schedule().map(d=>[d.h.id,d.st,d.end,d.h.addr,d.h.info])});
+function listText(){const D=schedule();if(!D.length)return 'Add homes on the Plan tab first.';return `Hi${S.client?' '+S.client:''}, here's our plan for ${nice(S.date)}:\n\n`+D.map((d,i)=>`${clock(d.st)}  ${d.h.addr}`+($('lists').checked&&d.h.url?`\nListing: ${d.h.url}`:'')+($('maps').checked?`\nDirections: ${mapUrl(d.h.addr)}`:'')+($('maps').checked||$('lists').checked&&d.h.url?'\n':'')).join('\n').trim()+`\n\nWe'll spend about ${S.mins} minutes at each home. Times can shift a little on the day.`+(by()?'\n\n'+by():'')}
+const pack=()=>({v:1,i:S.id,a:S.agent,p:S.phone,c:S.client,d:S.date,h:schedule().map(d=>[d.h.id,d.st,d.end,d.h.addr,d.h.info,shortU(d.h.url)])});
 const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
 const link=()=>location.href.split('#')[0]+'#t='+enc(pack());
@@ -252,15 +266,27 @@ const ready=()=>{if(!S.homes.length){toast('Add homes on the Plan tab first.');r
 const linkMsg=()=>`Hi${S.client?' '+S.client:''}, here's our showing plan for ${nice(S.date)}, with directions and a place for your notes: ${link()}`;
 $('shareLink').onclick=()=>ready()&&share(linkMsg(),'Message copied. Paste it into a text or email.');$('copyLink').onclick=()=>ready()&&copy(link(),'Link copied');
 $('shareMsg').onclick=()=>share(listText(),'List copied. Paste it into a text or email.');$('copyMsg').onclick=()=>copy(listText(),'List copied');
-$('maps').onchange=()=>$('msg').value=listText();$('preview').onclick=()=>S.homes.length?drawClient(pack(),true):toast('Add homes on the Plan tab first.');
-function drawSend(){$('msg').value=listText();$('linkNote').textContent='If the plan changes, send a new link. Notes your client already saved stay put. Anyone with the link can see the addresses and times.'}
+$('lists').onchange=$('maps').onchange=()=>$('msg').value=listText();$('preview').onclick=()=>S.homes.length?drawClient(pack(),true):toast('Add homes on the Plan tab first.');
+/* PDFs: kept on this device (IndexedDB), in memory so the share sheet opens on the tap */
+let PDFS=[],pdfDay='';
+const db=()=>new Promise((ok,no)=>{const q=indexedDB.open('showing-day-files',1);q.onupgradeneeded=()=>q.result.createObjectStore('pdf',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const dbDo=async(mode,fn)=>{const d=await db();try{return await new Promise((ok,no)=>{const t=d.transaction('pdf',mode),q=fn(t.objectStore('pdf'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{d.close()}};
+async function loadPdfs(){const day=S.id;if(pdfDay===day)return drawPdfs();pdfDay=day;PDFS=[];drawPdfs();try{const all=await dbDo('readonly',o=>o.getAll());if(pdfDay===day){PDFS=all.filter(f=>f.day===day);drawPdfs()}}catch(e){}}
+const tidyPdfs=async()=>{try{const all=await dbDo('readonly',o=>o.getAll());for(const f of all)if(f.day!==S.id)await dbDo('readwrite',o=>o.delete(f.id))}catch(e){}};
+const mb=n=>n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB';
+function drawPdfs(){$('pdfs').innerHTML=PDFS.map(f=>`<div class="card" style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span style="overflow-wrap:anywhere">${esc(f.name)} <span class="soft">${mb(f.buf.byteLength)}</span></span><button data-pdf="${f.id}" aria-label="Remove ${esc(f.name)}">Remove</button></div>`).join('');const t=PDFS.reduce((a,f)=>a+f.buf.byteLength,0);if(t>20e6)$('pdfs').insertAdjacentHTML('beforeend',`<p class="bad">These total ${mb(t)}, which may be too large to email.</p>`);$('sharePdf').hidden=!PDFS.length}
+$('addPdf').onclick=()=>$('pdfFile').click();
+$('pdfFile').onchange=async e=>{const L=[...e.target.files];e.target.value='';let bad=0,unsaved=0;for(const f of L){try{const buf=await f.arrayBuffer();if(new TextDecoder('latin1').decode(buf.slice(0,1024)).indexOf('%PDF')<0||buf.byteLength>30e6){bad++;continue}const x={id:uid(),day:S.id,name:f.name.slice(0,120),buf};PDFS.push(x);try{await dbDo('readwrite',o=>o.put(x))}catch(_){unsaved++}}catch(_){bad++}}drawPdfs();if(bad)toast(bad+(bad===1?' file was':' files were')+" skipped. Only PDFs under 30 MB can be added.");else if(unsaved)toast("Added, but this phone couldn't save them. Send them before closing the app.")};
+$('pdfs').onclick=e=>{const id=e.target.dataset.pdf;if(!id)return;PDFS=PDFS.filter(f=>f.id!==id);dbDo('readwrite',o=>o.delete(id)).catch(()=>{});drawPdfs()};
+$('sharePdf').onclick=async()=>{const files=PDFS.map(f=>new File([f.buf],f.name,{type:'application/pdf'}));if(!HOSTED||!navigator.canShare?.({files})){toast("This browser can't send files. On a computer, attach the PDFs to an email instead.");return}try{await navigator.share({files})}catch(e){if(e.name!=='AbortError')toast("The PDFs didn't send. Try sending fewer at once.")}};
+function drawSend(){loadPdfs();$('msg').value=listText();$('linkNote').textContent='If the plan changes, send a new link. Notes your client already saved stay put. Anyone with the link can see the addresses and times.'}
 
 /* client page */
 function drawClient(T,prev){const K='showing-notes-'+T.i,N=load(K,{}),R=['Love it','Maybe','Not for us'],box=$('clientView');for(const s of ['plan','day','send','incoming'])$(s).hidden=true;$('nav').hidden=true;box.hidden=false;
  $('title').textContent='Your home tour';$('sub').textContent=nice(T.d)+(T.a?' with '+T.a:'');
- const H=T.h.filter(h=>Array.isArray(h)&&h[3]).map(h=>({id:String(h[0]),st:+h[1]||0,end:+h[2]||0,addr:String(h[3]),info:String(h[4]||'')}));
+ const H=T.h.filter(h=>Array.isArray(h)&&h[3]).map(h=>({id:String(h[0]),st:+h[1]||0,end:+h[2]||0,addr:String(h[3]),info:String(h[4]||''),url:longU(h[5])}));
  box.innerHTML=(prev?'<div class="row"><button id="back">Back to my planner</button></div><p class="soft">This is the page your client gets.</p>':'')+`<p>${T.c?'Hi '+esc(T.c)+'. ':''}We'll see ${H.length} ${H.length===1?'home':'homes'}, starting at ${clock(H[0]?.st||0)}. Times can shift a little on the day.</p>`+
- H.map((h,i)=>{const n=N[h.id]||{};return `<div class="stop" data-id="${esc(h.id)}"><div><div class="time">${clock(h.st)}</div><div class="soft">to ${clock(h.end)}</div></div><div><b>${i+1}. ${esc(h.addr)}</b>${h.info?`<p class="soft">${esc(h.info)}</p>`:''}</div><div style="grid-column:1/-1"><div class="row" style="margin-top:0"><a class="btn" target="_blank" rel="noopener" href="${appleUrl(h.addr)}">Apple Maps</a><a class="btn" target="_blank" rel="noopener" href="${mapUrl(h.addr)}">Google Maps</a></div>
+ H.map((h,i)=>{const n=N[h.id]||{};return `<div class="stop" data-id="${esc(h.id)}"><div><div class="time">${clock(h.st)}</div><div class="soft">to ${clock(h.end)}</div></div><div><b>${i+1}. ${esc(h.addr)}</b>${h.info?`<p class="soft">${esc(h.info)}</p>`:''}</div><div style="grid-column:1/-1"><div class="row" style="margin-top:0"><a class="btn" target="_blank" rel="noopener" href="${appleUrl(h.addr)}">Apple Maps</a><a class="btn" target="_blank" rel="noopener" href="${mapUrl(h.addr)}">Google Maps</a>${listBtn(h.url,h.addr)}</div>
  <div class="row rate" role="group" aria-label="Your rating">${R.map(r=>`<button data-r="${r}" aria-pressed="${n.r===r}">${r}</button>`).join('')}</div><label style="margin-top:10px">My notes<textarea id="cn-${i}" rows="3" placeholder="What stood out? Any questions?">${esc(n.t)}</textarea></label></div></div>`}).join('')+
  `<h2>After the tour</h2><p>Your notes are saved only on this phone, in this browser. ${T.a?esc(T.a):'Your agent'} sees them only if you send them.</p><div class="row"><button class="main" id="sendNotes">Send my notes</button><button id="copyNotes">Copy my notes</button></div>${T.p?`<p>Running late? Call or text ${esc(T.a||'your agent')} at <a style="color:inherit" href="tel:${esc(String(T.p).replace(/[^\d+]/g,''))}">${esc(T.p)}</a>.</p>`:''}`;
  const put=(id,o)=>{N[id]={...N[id],...o};store(K,N)};
@@ -277,7 +303,7 @@ function boot(){const m=location.hash.match(/^#t=([\w-]+)/);if(m){try{const T=de
  const s=load('showing-day',null);if(s&&Array.isArray(s.homes)&&s.start){S={...fresh(),...s};view=S.homes.length?'day':'plan'}else if(!HOSTED){S=sample();bestOrder();view='day'}
  drawPlan();show();const mine=location.hash.match(/^#p=([\w-]+)/);if(mine){history.replaceState(null,'',location.pathname+location.search);takeDay(mine[1])}
  if(!S.sample&&HOSTED)locateAll().then(()=>view==='day'&&!$('day').hidden&&drawDay())}
-addEventListener('hashchange',boot);boot();
+addEventListener('hashchange',boot);boot();if(!location.hash)tidyPdfs();
 if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script></body></html>
