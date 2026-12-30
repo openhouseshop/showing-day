@@ -1,5 +1,5 @@
 // Network first, saved copy when offline. Change the name when you upload a new version.
-const CACHE = 'showing-day-0.4';
+const CACHE = 'showing-day-0.5';
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'manifest.webmanifest', 'icon-192.png'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('showing-day-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
