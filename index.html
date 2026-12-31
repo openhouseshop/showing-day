@@ -26,7 +26,7 @@ button,.btn{display:inline-flex;align-items:center;justify-content:center;min-he
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:12px}
 .card{background:var(--panel);border-radius:12px;padding:14px;margin:10px 0}
 nav{position:fixed;inset:auto 0 0;background:var(--navy);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
-nav button{flex:1;max-width:220px;padding-inline:4px;border:0;border-radius:0;background:none;color:#fff;min-height:58px;border-top:4px solid transparent}
+nav button{flex:1;max-width:220px;padding-inline:2px;font-size:14px;border:0;border-radius:0;background:none;color:#fff;min-height:58px;border-top:4px solid transparent}
 nav button[aria-current=true]{border-top-color:var(--gold);color:#e3cb98}
 [hidden]{display:none!important}
 .stop{display:grid;grid-template-columns:84px 1fr;gap:12px;border-top:1px solid var(--line);padding:16px 0}
@@ -41,6 +41,9 @@ nav button[aria-current=true]{border-top-color:var(--gold);color:#e3cb98}
 #map{display:block;width:100%;height:300px;background:var(--panel);border-radius:12px;margin-top:16px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;font-size:15px}
 #who{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}#who img.face{width:76px;height:76px;border-radius:50%;object-fit:cover;border:3px solid #fff;background:#fff}#who img.logo,.pic img{max-width:170px;max-height:64px;background:#fff;border-radius:8px;padding:6px;object-fit:contain}#who .names{flex:1 1 150px;font-size:15px}#who .names b{font-size:18px;display:block;font-weight:600}
+#savedList details{background:var(--panel);border-radius:12px;padding:2px 14px;margin:10px 0}#savedList details details{background:var(--bg);border:1px solid var(--line)}#savedList .check{align-items:flex-start;padding-block:8px}#savedList .check input{margin-top:1px}
+.cal{margin-top:10px}.cal summary{display:inline-flex;list-style:none;padding:9px 16px;border:1px solid var(--line);border-radius:8px}.cal summary::-webkit-details-marker{display:none}.cal[open]{background:var(--panel);border-radius:12px;padding:12px}.cal[open] summary{border:0;padding:0}
+.how{background:var(--panel);border-radius:8px;padding:9px 11px;margin:8px 0;font-size:15px;overflow-wrap:anywhere}#stops.drag .how{display:none}
 .pic{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.pic .face{width:64px;height:64px;max-width:none;max-height:none;border-radius:50%;object-fit:cover;padding:0}
 input[type=color]{padding:4px;height:44px}
 #toast{position:fixed;left:16px;right:16px;bottom:76px;max-width:560px;margin:auto;background:#1f2e45;color:#fff;border:1px solid var(--gold);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:9}
@@ -70,13 +73,14 @@ input[type=color]{padding:4px;height:44px}
  <label style="margin-top:12px">Starting from (optional)<input id="start" placeholder="Office or meeting spot, town" autocomplete="off"></label>
  <p class="soft" id="startMsg" role="status"></p>
  <div class="row"><button class="main" id="go">Plan my day</button><button id="reset">Start a new day</button><button id="sample">Load sample day</button></div>
- <p class="soft">Showing Day 0.5</p>
+ <p class="soft">Showing Day 0.8</p>
 </section>
 <section id="day" hidden>
  <svg id="map" role="img" aria-label="Map of the homes in showing order"></svg>
  <p class="soft" id="mapNote"></p>
  <h2 id="dayHead"></h2><p id="daySum"></p><p class="bad" id="dayBad" role="status"></p>
- <div class="row"><button class="main" id="best">Find the best order</button></div>
+ <div class="row"><button class="main" id="best">Find the best order</button><button id="finish" hidden>Finish this day</button></div>
+ <div id="calDay"></div>
  <p class="soft" id="orderNote"></p>
  <div id="stops" style="margin-top:14px"></div>
 </section>
@@ -85,7 +89,7 @@ input[type=color]{padding:4px;height:44px}
  <div class="desk"><h2>Send to my phone</h2>
  <p>Email or text yourself this link, then open it on your phone. The whole day comes with it.</p>
  <div class="row"><button class="main" id="mailMe">Email it to myself</button><button id="copyMe">Copy my link</button></div>
- <p class="soft">On an iPhone with the Home Screen app: copy the link, open the app and paste it into the address box. This link includes your private notes, so don't send it to clients.</p></div>
+ <p class="soft">On an iPhone with the Home Screen app: copy the link, open the app and paste it into the address box. This link includes your showing instructions and private notes, so send it only to yourself.</p></div>
  <h2>Client page</h2>
  <p>Your client taps one link to see the day, get directions, open each listing, and rate and take notes. No app or sign-in needed.</p>
  <div class="row"><button class="main" id="shareLink">Send client page</button><button id="copyLink">Copy link</button><button id="preview">See what they'll see</button></div>
@@ -100,7 +104,22 @@ input[type=color]{padding:4px;height:44px}
  <label class="check"><input type="checkbox" id="lists" checked>Add the listing links you pasted</label>
  <textarea id="msg" rows="12" readonly aria-label="Itinerary message"></textarea>
  <div class="row"><button class="main" id="shareMsg">Send list</button><button id="copyMsg">Copy list</button></div>
- <p class="soft">Your private notes are never included in the list or the client page.</p>
+ <p class="soft">Your showing instructions and private notes are never included in the list or the client page.</p>
+</section>
+<section id="saved" hidden>
+ <h2>Saved showings</h2>
+ <p class="soft">Every day you plan is saved here by client. After the tour, open the day, check it and tap Mark as done to add it to your log.</p>
+ <label id="findBox">Find a client or address<input id="find" type="search" autocomplete="off"></label>
+ <div id="savedList" style="margin-top:12px"></div>
+ <h2>Log for taxes</h2>
+ <label>Year<select id="year"></select></label>
+ <p id="yearSum" role="status"></p><p class="bad" id="yearMiss"></p>
+ <div class="row"><button class="main" id="dlTrips">Download trips and miles</button><button id="dlStops">Download every location</button></div>
+ <p class="soft">Both open in Excel, Numbers or Google Sheets. The IRS doesn't accept estimated miles, so only the miles you enter are totaled. Enter them soon after each trip, from your odometer or a mileage tracker. Ask your tax preparer what you can deduct and what they need.</p>
+ <h2>Backup</h2>
+ <p>Your saved showings are only on this device. Back them up regularly and keep the file somewhere safe. It includes client names and showing instructions, such as lockbox details.</p>
+ <p id="backMsg" class="soft"></p>
+ <div class="row"><button class="main" id="backup">Back up now</button><button id="restore">Restore a backup</button><input type="file" id="backFile" accept=".txt,.json,text/plain,application/json" hidden></div>
 </section>
 <section id="brand" hidden>
  <h2>My branding</h2><p>Set this up once. It appears at the top of every client page.</p>
@@ -117,7 +136,7 @@ input[type=color]{padding:4px;height:44px}
 </section>
 <section id="clientView" hidden></section>
 </main>
-<nav id="nav" aria-label="Sections"><button data-v="plan">Plan</button><button data-v="day">Day</button><button data-v="send">Send</button><button data-v="brand">Branding</button></nav>
+<nav id="nav" aria-label="Sections"><button data-v="plan">Plan</button><button data-v="day">Day</button><button data-v="send">Send</button><button data-v="saved">Saved</button><button data-v="brand">Branding</button></nav>
 <div id="toast" role="status" hidden></div>
 <script>
 {
@@ -133,12 +152,12 @@ const tomorrow=()=>{const d=new Date();d.setDate(d.getDate()+1);return iso(d)};
 const BRAND_API='https://showing-day.sbollinger4.workers.dev/',NAVY='#1f2e45';
 let B={name:'',co:'',phone:'',email:'',web:'',color:NAVY,search:'realtor.com',photo:'',logo:'',id:'',key:'',v:'',on:{},...load('showing-brand',{})};
 const saveB=()=>{try{localStorage.setItem('showing-brand',JSON.stringify(B));return true}catch(e){return false}};
-const home=(addr,info='',ll=null)=>({id:uid(),addr,info,ll,mins:'',after:'',before:'',lock:null,priv:'',url:''});
+const home=(addr,info='',ll=null)=>({id:uid(),addr,info,ll,mins:'',after:'',before:'',lock:null,priv:'',url:'',how:''});
 const fresh=(o={})=>({id:uid(),agent:B.name,phone:B.phone,client:'',date:tomorrow(),first:'10:00',mins:20,start:{id:'start',addr:'',ll:null},homes:[],legs:{},sample:false});
 function sample(){const s=fresh(S);s.sample=true;s.client='Alex';s.agent=B.name||'Jordan';
  s.start={id:'start',addr:'1 Office Square, Pembroke',ll:[42.0715,-70.8092]};
  s.homes=[home('14 Sample Lane, Duxbury','$899,000 · 4 bed · 2.5 bath',[42.0418,-70.6723]),home('8 Example Road, Hanover','$725,000 · 3 bed · 2 bath',[42.113,-70.812]),home('31 Demo Street, Kingston','$569,900 · 3 bed · 1.5 bath',[41.9945,-70.7245]),home('5 Placeholder Way, Norwell','$949,000 · 4 bed · 3 bath',[42.1615,-70.794]),home('22 Sample Circle, Marshfield','$679,000 · 3 bed · 2 bath',[42.0918,-70.7056]),home('40 Example Avenue, Hanson','$549,900 · 3 bed · 1 bath',[42.0751,-70.88]),home('17 Demo Drive, Pembroke','$629,900 · 3 bed · 2 bath',[42.055,-70.79])];
- s.homes[4].after='13:00';s.homes[1].priv='Dog in the yard. Use the side door.';return s}
+ s.homes[4].after='13:00';s.homes[1].how='Lockbox on the side door. Dog in the yard, so call 781-555-0142 first.';return s}
 let S=fresh(),view='plan',old=null;
 
 /* drive times and schedule */
@@ -170,7 +189,7 @@ const tell=p=>{const e=p.id==='start'?$('startMsg'):$('m-'+p.id);if(e)e.textCont
 const locateAll=()=>Promise.all([S.start,...S.homes].map(locate));
 
 /* saving */
-function save(){const c=JSON.parse(JSON.stringify(S));[c.start,...c.homes].forEach(p=>{if(!S.sample)p.ll=null;delete p.msg});store('showing-day',c)}
+function save(){const c=JSON.parse(JSON.stringify(S));[c.start,...c.homes].forEach(p=>{if(!S.sample)p.ll=null;delete p.msg;delete p.howFrom});logDay();c.id=S.id;store('showing-day',c)}
 function toast(t,undo){const e=$('toast');e.textContent='';const s=document.createElement('span');s.textContent=t;e.append(s);if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{undo();e.hidden=true};e.append(b)}e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,undo?8000:3500)}
 const undoable=t=>{const was=S;toast(t,()=>{S=was;save();show()})},clone=()=>{S={...S,homes:[...S.homes],legs:{...S.legs}}};
 
@@ -179,17 +198,123 @@ function drawPlan(){for(const k of ['date','first','mins','client'])$(k).value=S
  $('sampleNote').hidden=!S.sample;$('sampleNote').textContent='Sample day with made-up homes. Tap "Start a new day" to enter your own.';
  $('homes').innerHTML=S.homes.map((h,i)=>`<div class="card" data-id="${h.id}"><label>Home ${i+1}<input id="a-${h.id}" data-k="addr" value="${esc(h.addr)}"></label>${h.info?`<p class="soft">${esc(h.info)}</p>`:''}<p class="soft" id="m-${h.id}">${esc(h.msg||'')}</p>
  <label>Listing link (optional)<input id="u-${h.id}" data-k="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Zillow, Realtor.com, your website" value="${esc(h.url||'')}"></label><div class="row"><a class="btn" target="_blank" rel="noopener" id="f-${h.id}" href="${esc(findUrl(h.addr,'realtor.com'))}">Find on Realtor.com</a><a class="btn" target="_blank" rel="noopener" id="z-${h.id}" href="${esc(findUrl(h.addr,'zillow'))}">Find on Zillow</a></div>
- <details><summary>Time limits and private note</summary><div class="two"><label>Not before<input type="time" id="b-${h.id}" data-k="after" value="${esc(h.after)}"></label><label>Start no later than<input type="time" id="c-${h.id}" data-k="before" value="${esc(h.before)}"></label><label>Minutes here<input type="number" id="d-${h.id}" min="5" max="180" data-k="mins" placeholder="${esc(S.mins)}" value="${esc(h.mins)}"></label></div>
- <label style="margin-top:12px">Private note, only you see this<textarea id="n-${h.id}" data-k="priv" rows="2">${esc(h.priv)}</textarea></label></details><div class="row"><button data-act="del">Remove</button></div></div>`).join('')||''}
+ <label style="margin-top:12px">Showing instructions, only you see these<textarea id="w-${h.id}" data-k="how" rows="3" placeholder="Lockbox, alarm, who to call, shoes off, pets">${esc(h.how||'')}</textarea></label><p class="soft" id="wf-${h.id}">${esc(h.howFrom||'')}</p>
+ <details><summary>Time limits and other notes</summary><div class="two"><label>Not before<input type="time" id="b-${h.id}" data-k="after" value="${esc(h.after)}"></label><label>Start no later than<input type="time" id="c-${h.id}" data-k="before" value="${esc(h.before)}"></label><label>Minutes here<input type="number" id="d-${h.id}" min="5" max="180" data-k="mins" placeholder="${esc(S.mins)}" value="${esc(h.mins)}"></label></div>
+ <label style="margin-top:12px">Other private notes<textarea id="n-${h.id}" data-k="priv" rows="2">${esc(h.priv)}</textarea></label></details><div class="row"><button data-act="del">Remove</button></div></div>`).join('')||''}
 $('homes').addEventListener('change',e=>{const id=e.target.closest('[data-id]')?.dataset.id,h=S.homes.find(x=>x.id===id),k=e.target.dataset.k;if(!h||!k)return;if(k==='url'){const u=cleanUrl(e.target.value);if(e.target.value.trim()&&!u)toast('That is not a web link. Copy it from the listing page.');h.url=u;e.target.value=u;save();return}
- h[k]=e.target.value.trim();if(k==='addr'){$('f-'+h.id).href=findUrl(h.addr,'realtor.com');$('z-'+h.id).href=findUrl(h.addr,'zillow');if(h.url){h.url='';$('u-'+h.id).value='';toast('Address changed, so its listing link was cleared.')}h.ll=null;h.info='';for(const l in S.legs)if(l.includes(h.id))delete S.legs[l];locate(h)}save()});
+ h[k]=e.target.value.trim();if(k==='how'){h.howFrom='';$('wf-'+h.id).textContent=''}
+ if(k==='addr'){if(h.how)toast('Address changed. Check that the showing instructions still fit.');else if(recall(h)){$('w-'+h.id).value=h.how;$('wf-'+h.id).textContent=h.howFrom}$('f-'+h.id).href=findUrl(h.addr,'realtor.com');$('z-'+h.id).href=findUrl(h.addr,'zillow');if(h.url){h.url='';$('u-'+h.id).value='';toast('Address changed, so its listing link was cleared.')}h.ll=null;h.info='';for(const l in S.legs)if(l.includes(h.id))delete S.legs[l];locate(h)}save()});
 $('homes').addEventListener('click',e=>{if(e.target.dataset.act!=='del')return;const id=e.target.closest('[data-id]').dataset.id;undoable('Home removed');clone();S.homes=S.homes.filter(h=>h.id!==id);save();drawPlan()});
 for(const k of ['date','first','mins','client'])$(k).addEventListener('change',()=>{S[k]=$(k).value;save();if(view==='send')$('msg').value=listText()});
 $('start').addEventListener('change',()=>{S.start={id:'start',addr:$('start').value.trim(),ll:null};for(const l in S.legs)if(l.startsWith('start>'))delete S.legs[l];tell(S.start);locate(S.start);save()});
 function addHomes(list){if(S.sample&&list.length){const was=S;S=fresh(S);toast('Sample homes cleared',()=>{S=was;save();show()})}
  const have=new Set(S.homes.map(h=>h.addr.toLowerCase())),isNew=list.filter(h=>h.addr&&!have.has(h.addr.toLowerCase())&&have.add(h.addr.toLowerCase())),room=Math.max(0,12-S.homes.length),got=isNew.slice(0,room);
- S.homes.push(...got);save();drawPlan();got.forEach(locate);
+ got.forEach(recall);S.homes.push(...got);save();drawPlan();got.forEach(locate);
  $('addMsg').textContent=`Added ${got.length} ${got.length===1?'home':'homes'}.`+(isNew.length>room?` The limit is 12 a day, so ${isNew.length-room} didn't fit.`:'')+(list.length>isNew.length?' Duplicates were skipped.':'')}
+/* calendar: Apple and Outlook get one event per home, Google gets one event for the whole tour */
+const calText = (t) => String(t == null ? "" : t).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").slice(0, 700).replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
+const calWeb = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href.slice(0, 400) : ""; } catch (e) { return ""; } };
+function calTime(date, minutes) {
+  const [y, m, d] = date.split("-").map(Number), t = new Date(Date.UTC(y, m - 1, d, 0, minutes));
+  return t.toISOString().replace(/[-:]/g, "").slice(0, 15);
+}
+// Lines may be at most 75 bytes; longer ones continue on the next line after a space.
+function calFold(line) {
+  const enc = new TextEncoder();
+  let out = "", size = 0;
+  for (const ch of line) {
+    const n = enc.encode(ch).length;
+    if (size + n > 73) { out += "\r\n "; size = 1; }
+    out += ch; size += n;
+  }
+  return out;
+}
+// One calendar event per home. Times are "floating": 10:00 stays 10:00 on whatever device opens it.
+function buildCalendar(t) {
+  if (!t || !/^\w{3,12}$/.test(t.i) || !/^\d{4}-\d\d-\d\d$/.test(t.d) || !Array.isArray(t.h) || !t.h.length || t.h.length > 12) return null;
+  const now = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z", n = t.h.length;
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Showing Day//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+  for (let i = 0; i < n; i++) {
+    const [id, st, end, addr, url] = Array.isArray(t.h[i]) ? t.h[i] : [];
+    if (!/^\w{3,12}$/.test(id) || !(st >= 0 && st < 2880) || !(end > st && end < 3200) || !addr) return null;
+    const web = calWeb(url), who = [t.a, t.p].filter(Boolean).join(", ");
+    const notes = [`Home ${i + 1} of ${n}. Times can shift a little on the day.`, web && "Listing: " + web, who && "Agent: " + who].filter(Boolean).join("\n");
+    L.push("BEGIN:VEVENT", `UID:${t.i}-${id}@showing-day`, "DTSTAMP:" + now, "DTSTART:" + calTime(t.d, st), "DTEND:" + calTime(t.d, end),
+      "SUMMARY:" + calText("Home showing: " + addr), "LOCATION:" + calText(addr), "DESCRIPTION:" + calText(notes), "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return L.map(calFold).join("\r\n") + "\r\n";
+}
+let calOk=false,calAsked=0;
+async function askCal(){if(!HOSTED||calOk||Date.now()-calAsked<6e4)return;calAsked=Date.now();try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000),d=await(await fetch(BRAND_API,{signal:c.signal})).json();clearTimeout(t);calOk=d.calendar===true;if(calOk)document.querySelectorAll('[data-ics]').forEach(a=>a.href=icsUrl(CAL))}catch(e){}}
+let CAL=null;
+const icsUrl=c=>calOk?BRAND_API+'cal/home-tour.ics?d='+enc(c):isIOS?'data:text/calendar;charset=utf-8,'+encodeURIComponent(buildCalendar(c)||''):'#';
+function gcal(c){const h=c.h,a=h[0],z=h[h.length-1],q=new URLSearchParams({action:'TEMPLATE',text:'Home showings ('+h.length+')',dates:calTime(c.d,a[1])+'/'+calTime(c.d,z[2]),location:a[3],details:h.map(x=>clock(x[1])+'  '+x[3]+(x[4]&&h.length<8?'\n'+x[4]:'')).join('\n')+'\n\nTimes can shift a little on the day.'+(c.a||c.p?'\nAgent: '+[c.a,c.p].filter(Boolean).join(', '):'')});return 'https://calendar.google.com/calendar/render?'+q}
+/* T is the client itinerary, so private notes and the client's name are never in it */
+function calHtml(T){const c=CAL={i:String(T.i||'').replace(/\W/g,'')||'tour',d:T.d,a:T.a||'',p:T.p||'',h:T.h.filter(h=>Array.isArray(h)&&h[3]&&h[2]>h[1]).slice(0,12).map((h,i)=>[/^\w{3,12}$/.test(h[0])?h[0]:'stop'+i,+h[1],+h[2],inState(String(h[3])),longU(h[5])])};if(!buildCalendar(c))return '';askCal();
+ return `<details class="cal"><summary>Add to calendar</summary><div class="row"><a class="btn" data-ics href="${esc(icsUrl(c))}">Apple or Outlook</a><a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(gcal(c))}">Google Calendar</a></div><p class="soft">Apple and Outlook add each showing separately. Google adds one event with the whole schedule. If the plan changes, delete the old events and add them again.</p></details>`}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-ics]');if(!a||calOk||isIOS&&HOSTED)return;e.preventDefault();give('home-tour.ics',buildCalendar(CAL),'text/calendar')});
+
+/* saved showings. One record per day; a day marked done stays as it was. */
+let LOG={days:[],backup:0,...load('showing-log',{})};if(!Array.isArray(LOG.days))LOG.days=[];
+const OPEN=new Set(),today=()=>iso(new Date());
+function saveLog(){if(!HOSTED)return true;try{localStorage.setItem('showing-log',JSON.stringify(LOG));return true}catch(e){toast("This device is out of space, so that wasn't saved. Make a backup now.");return false}}
+const recOf=id=>LOG.days.find(d=>d.id===id);
+function logDay(){if(S.sample||!S.homes.length)return;let x=recOf(S.id);
+ if(x&&x.date!==S.date&&(x.done||x.date<today())){S.id=uid();S.homes.forEach(h=>h.lock=null);x=null}
+ if(x?.done){for(const h of S.homes){const i=x.full?.k?.indexOf(h.id)??-1;if(i>=0&&x.full.h[i])x.full.h[i][8]=h.how||''}saveLog();return}const P=[S.start,...S.homes],D=schedule(),full=packDay();delete full.b;
+ const sig=P.map(p=>p.addr).join('|'),all=P.every((p,i)=>p.ll||!i&&!p.addr),old=x&&x.sig===sig?x.mx:null;
+ const mx=all?P.map(a=>P.map(b=>a.ll&&b.ll?Math.round(miles(a.ll,b.ll)*13)/10:0)):old;
+ const n={skip:[],miles:'',tolls:'',note:'',...x,id:S.id,date:S.date,client:S.client.trim(),start:S.start.addr,stops:D.map(d=>[d.h.id,d.h.addr,d.st]),sig,mx,full,at:Date.now(),done:false};
+ if(x)LOG.days[LOG.days.indexOf(x)]=n;else LOG.days.push(n);saveLog()}
+/* instructions are found again by address, from the newest saved day that has them */
+const addrKey=a=>String(a).toLowerCase().replace(/([\s,]+(ma|massachusetts|\d{5}(-\d{4})?))+\s*$/,'').replace(/\b(street|avenue|road|drive|lane|circle|court|place|terrace|unit|apt)\b/g,m=>({street:'st',avenue:'ave',road:'rd',drive:'dr',lane:'ln',circle:'cir',court:'ct',place:'pl',terrace:'ter',unit:'',apt:''}[m])).replace(/[^a-z0-9]/g,'');
+function recall(h){if(h.how||!h.addr)return false;const k=addrKey(h.addr);let b=null;for(const x of LOG.days)for(const t of Array.isArray(x.full?.h)?x.full.h:[])if(t[8]&&addrKey(t[0])===k&&(!b||x.date>b.d))b={d:x.date,t:String(t[8])};if(!b)return false;h.how=b.t.slice(0,2000);h.howFrom='Filled in from '+short(b.d)+'. Check that it is still current.';return true}
+const howOf=(x,id)=>{const i=x.full?.k?.indexOf(id)??-1;return i>=0?String(x.full.h?.[i]?.[8]||''):''};
+const telLinks=t=>esc(t).replace(/\n/g,'<br>').replace(/(?:\(\d{3}\)\s?|\b\d{3}[-. ])\d{3}[-. ]\d{4}\b/g,m=>`<a style="color:inherit" href="tel:${m.replace(/\D/g,'')}">${m}</a>`);
+const seen=x=>x.stops.filter(t=>!x.skip.includes(t[0]));
+/* estimate: start, each visited home in order, and back to the start when there is one */
+function est(x){if(!x.mx)return null;const I=x.stops.map((t,i)=>x.skip.includes(t[0])?0:i+1).filter(Boolean);if(!I.length)return 0;const R=x.start?[0,...I,0]:I;let m=0;for(let i=1;i<R.length;i++)m+=x.mx[R[i-1]]?.[R[i]]||0;return Math.round(m*10)/10}
+const short=d=>{const [y,m,q]=d.split('-').map(Number);return new Date(y,m-1,q).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})};
+function dayHtml(x){const e=est(x),k=x.id;return `<details data-day="${k}" ${OPEN.has(k)?'open':''}><summary>${short(x.date)}, ${x.stops.length} ${x.stops.length===1?'home':'homes'}${x.done?' <span class="ok">&nbsp;· Done</span>':''}</summary>
+ <p class="soft">Tick the homes you visited.</p>${x.stops.map((t,i)=>`<label class="check"><input type="checkbox" id="v-${k}-${i}" data-stop="${esc(t[0])}" ${x.skip.includes(t[0])?'':'checked'}><span>${clock(t[2])} ${esc(t[1])}</span></label>${howOf(x,t[0])?`<p class="soft" style="margin:0 0 8px 32px">Instructions: ${telLinks(howOf(x,t[0]))}</p>`:''}`).join('')}
+ <div class="two"><label>Miles you drove<input id="mi-${k}" data-f="miles" type="number" min="0" step="0.1" inputmode="decimal" placeholder="${e==null?'':'About '+e}" value="${esc(x.miles)}"></label><label>Parking and tolls ($)<input id="to-${k}" data-f="tolls" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(x.tolls)}"></label></div>
+ <p class="soft">${e==null?'No mileage estimate for this day. Enter your actual miles.':`For checking only: about ${e} miles${x.start?', including the drive back to '+esc(x.start):', between homes only'}. Estimates don't count in your log.`}</p>
+ <label>Notes<textarea id="no-${k}" data-f="note" rows="3" placeholder="Client feedback, next steps">${esc(x.note)}</textarea></label>
+ <div class="row" style="margin-bottom:14px">${x.done?'<button data-do="undone">Not done after all</button>':'<button class="main" data-do="done">Mark as done</button>'}<button data-do="open">Open this day</button><button data-do="again">Plan again</button><button data-do="del">Delete</button></div></details>`}
+function drawSaved(){const q=$('find').value.trim().toLowerCase(),G=new Map(),L=[...LOG.days].sort((a,b)=>a.date<b.date?1:-1);$('findBox').hidden=LOG.days.length<4;
+ for(const x of L){if(q&&!(x.client+' '+x.stops.map(t=>t[1]).join(' ')).toLowerCase().includes(q))continue;const k=x.client.toLowerCase();G.has(k)?G.get(k).push(x):G.set(k,[x])}
+ $('savedList').innerHTML=[...G].map(([k,v])=>{const id='c:'+k,n=v.filter(x=>x.done).reduce((a,x)=>a+seen(x).length,0);return `<details data-group="${esc(id)}" ${q||OPEN.has(id)||G.size===1?'open':''}><summary><span><b>${esc(v[0].client||'No client name')}</b> <span class="soft">${v.length} ${v.length===1?'day':'days'}, ${n} ${n===1?'home':'homes'} seen</span></span></summary>${v.map(dayHtml).join('')}</details>`}).join('')||`<p class="soft">${q?'Nothing matches that search.':'Nothing saved yet. Plan a day and it will show up here.'}</p>`;
+ const Y=[...new Set([today().slice(0,4),...LOG.days.filter(x=>x.done).map(x=>x.date.slice(0,4))])].sort().reverse(),was=$('year').value;$('year').innerHTML=Y.map(y=>`<option>${y}</option>`).join('');if(Y.includes(was))$('year').value=was;drawYear();
+ $('backMsg').textContent=LOG.backup?'Last backup: '+short(iso(new Date(LOG.backup)))+'.':'No backup yet.';$('backMsg').className=LOG.days.some(x=>x.done)&&Date.now()-LOG.backup>30*864e5?'bad':'soft'}
+const yearDays=()=>LOG.days.filter(x=>x.done&&x.date.startsWith($('year').value)).sort((a,b)=>a.date<b.date?-1:1);
+function drawYear(){const L=yearDays(),m=L.reduce((a,x)=>a+(+x.miles||0),0),t=L.reduce((a,x)=>a+(+x.tolls||0),0),open=L.filter(x=>x.miles==='').length,past=LOG.days.filter(x=>!x.done&&x.date<today()&&x.date.startsWith($('year').value)).length;
+ $('yearSum').textContent=`${L.length} ${L.length===1?'day':'days'}, ${L.reduce((a,x)=>a+seen(x).length,0)} locations, ${Math.round(m*10)/10} miles entered${t?', $'+t.toFixed(2)+' in parking and tolls':''}.`;
+ $('yearMiss').textContent=[open?`${open} ${open===1?'day still needs its':'days still need their'} actual miles.`:'',past?`${past} past ${past===1?"day isn't":"days aren't"} marked done, so ${past===1?"it isn't":"they aren't"} counted.`:''].filter(Boolean).join(' ');$('dlTrips').disabled=$('dlStops').disabled=!L.length}
+$('year').onchange=drawYear;$('find').oninput=drawSaved;
+$('savedList').addEventListener('toggle',e=>{const k=e.target.dataset.day||e.target.dataset.group;if(k)e.target.open?OPEN.add(k):OPEN.delete(k)},true);
+$('savedList').addEventListener('change',e=>{const t=e.target,x=recOf(t.closest('[data-day]')?.dataset.day);if(!x)return;if(t.dataset.stop)x.skip=t.checked?x.skip.filter(i=>i!==t.dataset.stop):[...x.skip,t.dataset.stop];else if(t.dataset.f==='note')x.note=t.value;else if(t.dataset.f)x[t.dataset.f]=t.value===''||!(+t.value>=0)?'':String(+t.value);x.at=Date.now();saveLog();if(t.dataset.stop)setTimeout(()=>{drawSaved();$(t.id)?.focus()},0);else drawYear()});
+$('savedList').addEventListener('click',e=>{const a=e.target.dataset.do,x=recOf(e.target.closest('[data-day]')?.dataset.day);if(!a||!x)return;
+ if(a==='done'){if(x.date>today())return toast('This day is still ahead. Mark it done after the tour.');if(!seen(x).length)return toast('Tick at least one home you visited.');x.done=true;x.at=Date.now();if(saveLog())toast(x.miles===''?'Added to your log. Enter the miles you drove today.':'Added to your log')}
+ if(a==='undone'){x.done=false;x.at=Date.now();saveLog()}
+ if(a==='del'){const was=LOG.days;LOG.days=was.filter(d=>d!==x);saveLog();const cur=S;if(S.id===x.id)S=fresh();toast('Day deleted',()=>{LOG.days=was;saveLog();S=cur;save();drawSaved()});store('showing-day',S)}
+ if(a==='open'||a==='again'){let d;try{d=unpackDay(x.full)}catch(_){return toast("That day couldn't be opened.")}delete d.b;d.agent=B.name;d.phone=B.phone;if(a==='again'){d.id=uid();d.date=tomorrow();d.homes.forEach(h=>h.lock=null)}S=d;save();go(a==='again'?'plan':'day');locateAll().then(()=>{save();if(view==='day'&&!$('day').hidden)drawDay()});return}
+ drawSaved()});
+$('finish').onclick=()=>{save();OPEN.add(S.id);OPEN.add('c:'+S.client.trim().toLowerCase());$('find').value='';go('saved');document.querySelector(`[data-day="${S.id}"]`)?.scrollIntoView({block:'start'})};
+/* files: share sheet on phones, download on computers */
+const cell=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v)&&isNaN(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},csv=R=>'\uFEFF'+R.map(x=>x.map(cell).join(',')).join('\r\n');
+async function give(name,text,type){if(!HOSTED){toast('Downloads work in the live version, not in this preview.');return false}const f=new File([text],name,{type});
+ if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return true}catch(e){if(e.name==='AbortError')return false}
+ const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);return true}
+const us=d=>d.slice(5,7)+'/'+d.slice(8)+'/'+d.slice(0,4);
+$('dlTrips').onclick=()=>give(`Showing-trips-${$('year').value}.csv`,csv([['Date','Client','Business purpose','Started from','Locations visited','Number of locations','Miles driven','Parking and tolls','Notes','App estimate (not a record)'],...yearDays().map(x=>[us(x.date),x.client,'Showing homes to a buyer client',x.start,seen(x).map(t=>t[1]).join('; '),seen(x).length,x.miles,x.tolls,x.note,x.miles===''?est(x)??'':''])]),'text/csv');
+$('dlStops').onclick=()=>give(`Showing-locations-${$('year').value}.csv`,csv([['Date','Planned time','Client','Address','Business purpose'],...yearDays().flatMap(x=>seen(x).map(t=>[us(x.date),clock(t[2]),x.client,t[1],'Showing homes to a buyer client']))]),'text/csv');
+$('backup').onclick=async()=>{if(!LOG.days.length)return toast('Nothing to back up yet.');if(await give(`Showing-Day-backup-${today()}.txt`,JSON.stringify({app:'showing-day',v:1,days:LOG.days}),'text/plain')){LOG.backup=Date.now();saveLog();drawSaved()}};
+$('restore').onclick=()=>$('backFile').click();
+function cleanRec(x){if(!x||!/^\w{3,12}$/.test(x.id)||!/^\d{4}-\d\d-\d\d$/.test(x.date)||!Array.isArray(x.stops))return null;const n=v=>v===''||v==null||!(+v>=0)?'':String(+v),st=x.stops.slice(0,12).map(t=>[String(t[0]).replace(/\W/g,''),String(t[1]).slice(0,500),+t[2]||0]);if(!st.length)return null;
+ return {id:x.id,date:x.date,client:String(x.client||'').slice(0,200),start:String(x.start||'').slice(0,500),stops:st,skip:Array.isArray(x.skip)?x.skip.map(String):[],miles:n(x.miles),tolls:n(x.tolls),note:String(x.note||'').slice(0,5000),sig:String(x.sig||''),mx:Array.isArray(x.mx)?x.mx.map(r=>Array.isArray(r)?r.map(v=>+v||0):[]):null,full:x.full,at:+x.at||0,done:!!x.done}}
+$('backFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(o.app!=='showing-day'||!Array.isArray(o.days))throw 0;let n=0;const was=[...LOG.days];for(const y of o.days){const x=cleanRec(y);if(!x)continue;const old=recOf(x.id);if(!old){LOG.days.push(x);n++}else if(x.at>old.at){LOG.days[LOG.days.indexOf(old)]=x;n++}}if(!saveLog())LOG.days=was;else toast(n?`Restored ${n} ${n===1?'day':'days'}`:'Everything in that backup is already here');drawSaved()}catch(_){toast("That isn't a Showing Day backup file.")}};
+
 /* branding */
 const webUrl=t=>{t=String(t||'').trim();if(!t)return '';try{const u=new URL(/^https?:/i.test(t)?t:'https://'+t);return /^https?:$/.test(u.protocol)&&/\.[a-z]{2,}$/i.test(u.hostname)?u.href.slice(0,300):''}catch(e){return ''}};
 const okMail=t=>/^[^\s@<>"']{1,64}@[^\s@<>"']+\.[a-z]{2,}$/i.test(t||'')?String(t):'';
@@ -217,17 +342,17 @@ function unpaint(){const h=document.querySelector('header');h.style.background=h
 function contact(b,T){const tel=String(T.p||'').replace(/[^\d+]/g,'');return [tel&&`<a class="btn" href="tel:${tel}">Call</a>`,tel&&`<a class="btn" href="sms:${tel}">Text</a>`,b?.email&&`<a class="btn" href="mailto:${esc(b.email)}">Email</a>`,b?.web&&`<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(b.web)}">Website</a>`].filter(Boolean).join('')}
 
 /* the agent's own day in a link: #p= (includes private notes) */
-const packDay=()=>({v:1,i:S.id,a:S.agent,p:S.phone,c:S.client,d:S.date,f:S.first,m:S.mins,s:S.start.addr,h:S.homes.map(h=>[h.addr,h.info,h.priv,h.after,h.before,h.mins,h.lock,shortU(h.url)]),l:Object.entries(S.legs).map(([k,v])=>[...k.split('>').map(x=>S.homes.findIndex(h=>h.id===x)),v]).filter(x=>x[1]>=0)
+const packDay=()=>({v:1,i:S.id,a:S.agent,p:S.phone,c:S.client,d:S.date,f:S.first,m:S.mins,s:S.start.addr,h:S.homes.map(h=>[h.addr,h.info,h.priv,h.after,h.before,h.mins,h.lock,shortU(h.url),h.how||'']),l:Object.entries(S.legs).map(([k,v])=>[...k.split('>').map(x=>S.homes.findIndex(h=>h.id===x)),v]).filter(x=>x[1]>=0)
  ,k:S.homes.map(h=>h.id),o:S.hand?1:0,b:[...packB(),B.key]});
 const myLink=()=>location.href.split('#')[0]+'#p='+enc(packDay());
 function unpackDay(o){const str=x=>String(x??'').slice(0,500),tm=x=>/^\d\d:\d\d$/.test(x)?x:'',num=(x,a,b)=>x===''||x==null||!isFinite(x)?null:Math.min(b,Math.max(a,Math.round(+x))),okId=x=>/^\w{3,12}$/.test(x);
  if(!Array.isArray(o?.h)||!o.h.length)throw 0;const d=fresh();if(okId(o.i))d.id=o.i;d.agent=str(o.a);d.phone=str(o.p);d.client=str(o.c);if(/^\d{4}-\d\d-\d\d$/.test(o.d))d.date=o.d;d.first=tm(o.f)||'10:00';d.mins=num(o.m,5,180)??20;d.start.addr=str(o.s);d.hand=!!o.o;d.b=readB(o.b);if(d.b&&/^[a-f0-9]{40}$/.test(o.b[8]))d.b.key=o.b[8];else if(d.b)d.b.id='';
- d.homes=o.h.slice(0,12).map((x,i)=>{const h=home(str(x[0]),str(x[1]));if(okId(o.k?.[i]))h.id=o.k[i];h.priv=str(x[2]);h.after=tm(x[3]);h.before=tm(x[4]);h.mins=num(x[5],5,180)??'';h.lock=num(x[6],0,2880);h.url=longU(x[7]);return h});
+ d.homes=o.h.slice(0,12).map((x,i)=>{const h=home(str(x[0]),str(x[1]));if(okId(o.k?.[i]))h.id=o.k[i];h.priv=str(x[2]);h.after=tm(x[3]);h.before=tm(x[4]);h.mins=num(x[5],5,180)??'';h.lock=num(x[6],0,2880);h.url=longU(x[7]);h.how=String(x[8]??'').slice(0,2000);return h});
  for(const [a,b,v] of Array.isArray(o.l)?o.l:[]){const A=a===-1?d.start:d.homes[a],B=d.homes[b];if(A&&B&&num(v,0,240)!=null)d.legs[A.id+'>'+B.id]=num(v,0,240)}return d}
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,inApp=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 function card(text,btns){const e=$('incoming');e.textContent='';const t=document.createElement('p');t.textContent=text;const r=document.createElement('div');r.className='row';for(const [label,fn,main] of btns){const b=document.createElement('button');b.textContent=label;if(main)b.className='main';b.onclick=()=>{if(fn()!==false)e.hidden=true};r.append(b)}e.append(t,r);e.hidden=false;scrollTo(0,0)}
 function takeDay(code){let d;try{d=unpackDay(dec(code))}catch(e){toast('That link is incomplete. Copy the whole link and try again.');return}
- const put=()=>{if(!B.name&&!B.id&&d.b){B={...B,...d.b,name:d.agent,phone:d.phone};saveB()}delete d.b;d.agent=B.name||d.agent;d.phone=B.phone||d.phone;S=d;save();go('day');locateAll().then(()=>{if(view==='day'&&!$('day').hidden)drawDay()});
+ const put=()=>{if(!B.name&&!B.id&&d.b){B={...B,...d.b,name:d.agent,phone:d.phone};saveB()}delete d.b;d.agent=B.name||d.agent;d.phone=B.phone||d.phone;S=d;save();go('day');locateAll().then(()=>{save();if(view==='day'&&!$('day').hidden)drawDay()});
   if(isIOS&&!inApp){card('Your day is open here in the browser. If you use the Home Screen app, copy the link, open the app and paste it into the address box.',[['Copy link for the app',()=>{copy(myLink(),'Link copied. Now open the app and paste it.')},true],['Stay here',()=>{}]]);return false}
   toast('Your day is loaded')};
  const same=JSON.stringify(packDay())===JSON.stringify((x=>{const o=S;S={...x,agent:o.agent,phone:o.phone};const r=packDay();S=o;return r})(d));
@@ -235,7 +360,7 @@ function takeDay(code){let d;try{d=unpackDay(dec(code))}catch(e){toast('That lin
 /* true when the pasted text was one of our links */
 function linkIn(t){const m=t.match(/#([pt])=([\w-]+)/);if(!m)return false;$('paste').value='';if(m[1]==='t')toast('That is a client link. Use the link from "Send to my phone" instead.');else takeDay(m[2]);return true}
 $('paste').addEventListener('input',()=>linkIn($('paste').value));
-$('mailMe').onclick=()=>{if(!readyMe())return;const u='mailto:?subject='+encodeURIComponent('My showings, '+nice(S.date))+'&body='+encodeURIComponent('Open this on your phone:\n\n'+myLink()+'\n\nThis link is for you, not your client. It includes your private notes.');if(u.length>1950){copy(myLink(),'Link copied. Paste it into an email to yourself.');return}location.href=u};
+$('mailMe').onclick=()=>{if(!readyMe())return;const u='mailto:?subject='+encodeURIComponent('My showings, '+nice(S.date))+'&body='+encodeURIComponent('Open this on your phone:\n\n'+myLink()+'\n\nThis link is for you, not your client. It includes your showing instructions and private notes.');if(u.length>1950){copy(myLink(),'Link copied. Paste it into an email to yourself.');return}location.href=u};
 $('copyMe').onclick=()=>readyMe()&&copy(myLink(),'Link copied. Send it to yourself.');
 const readyMe=()=>{if(!S.homes.length){toast('Add homes on the Plan tab first.');return false}if(!HOSTED){toast('This works in the live version, not in this preview.');return false}return true};
 const takePaste=()=>{if(linkIn($('paste').value))return -1;const L=$('paste').value.split(/\n/).map(x=>x.trim()).filter(Boolean);if(L.length){$('paste').value='';addHomes(L.map(x=>home(x)))}return L.length};
@@ -243,9 +368,9 @@ $('add').onclick=()=>{if(!takePaste())$('addMsg').textContent='Type at least one
 $('fileBtn').onclick=()=>$('file').click();
 function parse(t){t=t.replace(/^\uFEFF/,'');const l1=t.split(/\r?\n/)[0],d=[',','\t','|',';'].sort((a,b)=>l1.split(b).length-l1.split(a).length)[0],R=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const x=t[i];if(q){if(x==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=x}else if(x==='"'&&!c)q=true;else if(x===d){r.push(c);c=''}else if(x==='\n'){r.push(c.replace(/\r$/,''));R.push(r);r=[];c=''}else c+=x}if(c||r.length){r.push(c.replace(/\r$/,''));R.push(r)}return R}
 function fromMls(t){const R=parse(t),H=(R.shift()||[]).map(x=>x.toLowerCase().replace(/[^a-z0-9]/g,'')),C=(...n)=>{for(const x of n){let i=H.indexOf(x);if(i<0)i=H.findIndex(h=>new RegExp('^'+x+'(sf|cc|mf)$').test(h));if(i>=0)return i}return -1};
- const c={no:C('streetno','streetnumber','streetnum'),dir:C('streetdirprefix','streetdirection'),st:C('streetname','street'),suf:C('streetsuffix'),ad:C('address','fulladdress','streetaddress'),un:C('unitno','unit','unitnumber','unitlot'),tw:C('town','city','towndesc'),state:C('state','stateorprovince'),pr:C('listprice'),bd:C('nobedrooms','bedrooms','bedroomstotal','totalbedrooms','beds'),fb:C('nofullbaths','fullbaths','bathroomsfull','bathsfull'),hb:C('nohalfbaths','halfbaths','bathroomshalf','bathshalf')};
+ const c={no:C('streetno','streetnumber','streetnum'),dir:C('streetdirprefix','streetdirection'),st:C('streetname','street'),suf:C('streetsuffix'),ad:C('address','fulladdress','streetaddress'),un:C('unitno','unit','unitnumber','unitlot'),tw:C('town','city','towndesc'),state:C('state','stateorprovince'),hw:C('showinginstructions','showinginstruction','showinginstr'),pr:C('listprice'),bd:C('nobedrooms','bedrooms','bedroomstotal','totalbedrooms','beds'),fb:C('nofullbaths','fullbaths','bathroomsfull','bathsfull'),hb:C('nohalfbaths','halfbaths','bathroomshalf','bathshalf')};
  return R.map(r=>{const g=k=>c[k]<0?'':(r[c[k]]||'').trim(),street=g('st')?[g('no'),g('dir'),g('st'),g('suf')].filter(Boolean).join(' '):g('ad');if(!street)return null;const p=+g('pr').replace(/[^\d.]/g,''),b=(+g('fb')||0)+(+g('hb')||0)/2;
-  return home(street+(g('un')&&!/unit|#/i.test(street)?', Unit '+g('un'):'')+(g('tw')&&!street.toLowerCase().includes(g('tw').toLowerCase())?', '+g('tw'):'')+(g('state')&&g('state')!=='MA'?', '+g('state'):''),[p?'$'+p.toLocaleString('en-US'):'',+g('bd')?+g('bd')+' bed':'',b?b+' bath':''].filter(Boolean).join(' · '))}).filter(Boolean)}
+  const nh=home(street+(g('un')&&!/unit|#/i.test(street)?', Unit '+g('un'):'')+(g('tw')&&!street.toLowerCase().includes(g('tw').toLowerCase())?', '+g('tw'):'')+(g('state')&&g('state')!=='MA'?', '+g('state'):''),[p?'$'+p.toLocaleString('en-US'):'',+g('bd')?+g('bd')+' bed':'',b?b+' bath':''].filter(Boolean).join(' · '));nh.how=g('hw').slice(0,2000);return nh}).filter(Boolean)}
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const L=fromMls(await f.text());if(L.length)addHomes(L);else $('addMsg').textContent="No addresses found in that file. It needs street number, street name and town columns."}catch(x){$('addMsg').textContent="That file couldn't be read. Try a CSV export."}};
 $('go').onclick=async()=>{if(takePaste()<0)return;if(!S.homes.length){$('addMsg').textContent='Add at least one home first.';return}if(S.hand&&S.homes.length>1)askFirst(()=>{planDay(true)},()=>{planDay(false)});else planDay(true)};
 async function planDay(sort){$('go').disabled=true;$('go').textContent='Planning…';await locateAll();const ok=!sort||bestOrder();$('go').disabled=false;$('go').textContent='Plan my day';save();go('day');if(!ok)toast("The time limits can't all be met. Homes to fix are marked.")}
@@ -253,13 +378,13 @@ $('reset').onclick=()=>{undoable('New day started');S=fresh(S);$('addMsg').textC
 $('sample').onclick=()=>{undoable('Sample day loaded');S=sample();bestOrder();save();go('day')};
 
 /* day */
-function drawDay(){const D=schedule(),n=D.length;$('dayHead').textContent=nice(S.date);
+function drawDay(){const D=schedule(),n=D.length;$('calDay').innerHTML=n?calHtml(pack()):'';$('finish').hidden=!n||S.sample||S.date>today()||!!recOf(S.id)?.done;$('dayHead').textContent=nice(S.date);
  if(!n){$('daySum').textContent='Add homes on the Plan tab to see your day.';$('stops').innerHTML='';$('dayBad').textContent='';$('best').hidden=true;$('orderNote').textContent='';$('map').style.display='none';$('mapNote').textContent='';return}
  $('best').hidden=n<2;$('orderNote').textContent=n<2?'':(S.hand?'Your own order. ':'')+'Drag the lines beside a home to move it. The times adjust as you go.';$('map').style.display='';const drv=D.reduce((a,d)=>a+(d.drv||0),0),conf=S.homes.filter(h=>h.lock!=null).length;
  $('daySum').textContent=`${n} ${n===1?'home':'homes'}, ${clock(D[0].st)} to ${clock(D[n-1].end)}. About ${drv} minutes of driving. ${conf} of ${n} confirmed.`;
  const L=D.filter(d=>d.late).length;$('dayBad').textContent=L?`${L} ${L===1?'home misses its':'homes miss their'} time limit. Move it, change the limit or start earlier.`:'';
  $('stops').innerHTML=D.map((d,i)=>{const a=i?D[i-1].h:S.start,gap=i?d.st-D[i-1].end-d.drv:0;return (d.drv!=null?`<div class="leg">${i?'':`Leave ${esc(S.start.addr)} by ${clock(d.st-d.drv)}. `}Drive <input type="number" min="0" max="240" id="l-${i}" data-leg="${a.id}>${d.h.id}" value="${d.drv}" aria-label="Drive minutes to ${esc(d.h.addr)}"> min${gap>=15?`, then ${gap} min free`:''}</div>`:'')+
- `<div class="stop" data-id="${d.h.id}"><div><div class="time">${clock(d.st)}</div><div class="soft">to ${clock(d.end)}</div></div><div><b>${i+1}. ${esc(d.h.addr)}</b>${d.h.info?`<p class="soft">${esc(d.h.info)}</p>`:''}${d.late?`<p class="bad">Needs to start by ${clock(hi(d.h))}</p>`:''}${d.h.ll||!d.h.msg||d.h.msg==='Finding…'?'':'<p class="bad">Not found on the map, so its drive times are guesses.</p>'}${d.h.priv?`<p class="soft">Private: ${esc(d.h.priv)}</p>`:''}
+ `<div class="stop" data-id="${d.h.id}"><div><div class="time">${clock(d.st)}</div><div class="soft">to ${clock(d.end)}</div></div><div><b>${i+1}. ${esc(d.h.addr)}</b>${d.h.info?`<p class="soft">${esc(d.h.info)}</p>`:''}${d.late?`<p class="bad">Needs to start by ${clock(hi(d.h))}</p>`:''}${d.h.ll||!d.h.msg||d.h.msg==='Finding…'?'':'<p class="bad">Not found on the map, so its drive times are guesses.</p>'}${d.h.how?`<div class="how"><strong>Showing instructions</strong><br>${telLinks(d.h.how)}</div>`:''}${d.h.priv?`<p class="soft">Private: ${esc(d.h.priv)}</p>`:''}
  <label class="check"><input type="checkbox" id="k-${d.h.id}" data-lock="${d.st}" ${d.h.lock!=null?'checked':''}>${d.h.lock!=null?`<span class="ok">Confirmed for ${clock(d.h.lock)}</span>`:'Confirmed, keep this time'}</label>
  <div class="row"><a class="btn" target="_blank" rel="noopener" href="${mapUrl(d.h.addr)}">Directions</a>${listBtn(d.h.url,d.h.addr)}<button data-mv="-1" ${i?'':'disabled'} aria-label="Move ${esc(d.h.addr)} earlier">Earlier</button><button data-mv="1" ${i<n-1?'':'disabled'} aria-label="Move ${esc(d.h.addr)} later">Later</button></div></div>${n>1?`<button class="grip" aria-label="Drag to move ${esc(d.h.addr)}, or use the up and down arrow keys"><svg width="22" height="16" viewBox="0 0 22 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2h18M2 8h18M2 14h18"/></svg></button>`:''}</div>`}).join('');drawMap()}
 /* listing links: the exact page if the agent pasted one, otherwise a web search */
@@ -331,10 +456,10 @@ $('preview2').onclick=()=>drawClient(S.homes.length?pack():(()=>{const o=S;S=sam
 function drawSend(){loadPdfs();$('brandNudge').textContent=B.name?'':'Add your name, photo and logo on the Branding tab so your client page is yours.';$('msg').value=listText();$('linkNote').textContent='If the plan changes, send a new link. Notes your client already saved stay put. Anyone with the link can see the addresses and times.'}
 
 /* client page */
-function drawClient(T,prev){const K='showing-notes-'+T.i,N=load(K,{}),R=['Love it','Maybe','Not for us'],box=$('clientView');const b=readB(T.b),con=contact(b,T);paint(b,T,prev);document.title='Your home tour';for(const s of ['plan','day','send','brand','incoming'])$(s).hidden=true;$('nav').hidden=true;box.hidden=false;
+function drawClient(T,prev){const K='showing-notes-'+T.i,N=load(K,{}),R=['Love it','Maybe','Not for us'],box=$('clientView');const b=readB(T.b),con=contact(b,T);paint(b,T,prev);document.title='Your home tour';for(const s of ['plan','day','send','brand','saved','incoming'])$(s).hidden=true;$('nav').hidden=true;box.hidden=false;
  $('title').textContent='Your home tour';$('sub').textContent=nice(T.d);
  const H=T.h.filter(h=>Array.isArray(h)&&h[3]).map(h=>({id:String(h[0]),st:+h[1]||0,end:+h[2]||0,addr:String(h[3]),info:String(h[4]||''),url:longU(h[5])}));
- box.innerHTML=(prev?'<div class="row"><button id="back">Back to my planner</button></div><p class="soft">This is the page your client gets.</p>':'')+`<p>${T.c?'Hi '+esc(T.c)+'. ':''}We'll see ${H.length} ${H.length===1?'home':'homes'}, starting at ${clock(H[0]?.st||0)}. Times can shift a little on the day.</p>`+(con?`<div class="row" style="margin-bottom:16px">${con}</div>`:'')+
+ box.innerHTML=(prev?'<div class="row"><button id="back">Back to my planner</button></div><p class="soft">This is the page your client gets.</p>':'')+`<p>${T.c?'Hi '+esc(T.c)+'. ':''}We'll see ${H.length} ${H.length===1?'home':'homes'}, starting at ${clock(H[0]?.st||0)}. Times can shift a little on the day.</p>`+(con?`<div class="row" style="margin-bottom:16px">${con}</div>`:'')+`<div style="margin-bottom:16px">${calHtml(T)}</div>`+
  H.map((h,i)=>{const n=N[h.id]||{};return `<div class="stop" data-id="${esc(h.id)}"><div><div class="time">${clock(h.st)}</div><div class="soft">to ${clock(h.end)}</div></div><div><b>${i+1}. ${esc(h.addr)}</b>${h.info?`<p class="soft">${esc(h.info)}</p>`:''}</div><div style="grid-column:1/-1"><div class="row" style="margin-top:0"><a class="btn" target="_blank" rel="noopener" href="${appleUrl(h.addr)}">Apple Maps</a><a class="btn" target="_blank" rel="noopener" href="${mapUrl(h.addr)}">Google Maps</a>${listBtn(h.url,h.addr,T.b?.[7])}</div>
  <div class="row rate" role="group" aria-label="Your rating">${R.map(r=>`<button data-r="${r}" aria-pressed="${n.r===r}">${r}</button>`).join('')}</div><label style="margin-top:10px">My notes<textarea id="cn-${i}" rows="3" placeholder="What stood out? Any questions?">${esc(n.t)}</textarea></label></div></div>`}).join('')+
  `<h2>After the tour</h2><p>Your notes are saved only on this phone, in this browser. ${T.a?esc(T.a):'Your agent'} sees them only if you send them.</p><div class="row"><button class="main" id="sendNotes">Send my notes</button><button id="copyNotes">Copy my notes</button></div><h2>Contact ${esc(T.a||'your agent')}</h2><p>${[b?.co,T.p,b?.email,b?.web&&new URL(b.web).hostname.replace(/^www\./,'')].filter(Boolean).map(esc).join('<br>')||'Reply to the message that brought you here.'}</p>${con?`<div class="row">${con}</div>`:''}`;
@@ -345,14 +470,15 @@ function drawClient(T,prev){const K='showing-notes-'+T.i,N=load(K,{}),R=['Love i
  $('sendNotes').onclick=()=>txt()?share(txt(),'Notes copied. Paste them into a text or email.'):toast('Rate a home or write a note first.');$('copyNotes').onclick=()=>txt()?copy(txt(),'Notes copied'):toast('Rate a home or write a note first.');
  if(prev)$('back').onclick=()=>show();scrollTo(0,0)}
 
-function show(){unpaint();document.title='Showing Day planner';$('clientView').hidden=true;$('nav').hidden=false;$('title').textContent='Showing Day';$('sub').textContent='Your showings, in the right order and on time.';for(const s of ['plan','day','send','brand'])$(s).hidden=s!==view;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view));({plan:drawPlan,day:drawDay,send:drawSend,brand:drawBrand})[view]()}
+function show(){unpaint();document.title='Showing Day planner';$('clientView').hidden=true;$('nav').hidden=false;$('title').textContent='Showing Day';$('sub').textContent='Your showings, in the right order and on time.';for(const s of ['plan','day','send','brand','saved'])$(s).hidden=s!==view;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view));({plan:drawPlan,day:drawDay,send:drawSend,brand:drawBrand,saved:drawSaved})[view]()}
 function go(v){$('incoming').hidden=true;view=v;show();scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));addEventListener('resize',()=>view==='day'&&!$('day').hidden&&drawMap());
 function boot(){
+ if(!HOSTED&&!LOG.days.length){const y=new Date().getFullYear(),k=S;for(const [c,ago,a,b,m] of [['Alex',9,0,3,'41.5'],['Alex',23,3,6,''],['Morgan & Sam',16,1,5,'52']]){S=sample();S.sample=false;S.client=c;S.homes=S.homes.slice(a,b);const d=new Date();d.setDate(d.getDate()-ago);S.date=iso(d);logDay();const x=recOf(S.id);x.done=true;x.miles=m}S=k}
  if(!HOSTED&&!B.name){const svg=x=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" '+x+'</svg>');B={...B,name:'Jordan Taylor',co:'Hearth & Harbor Realty',phone:'(781) 555-0142',email:'jordan@example.com',web:'https://example.com/',color:'#1d4b57',photo:svg('viewBox="0 0 80 80"><path fill="#d8e3e2" d="M0 0h80v80H0z"/><path fill="#1d4b57" d="M10 80c2-20 14-27 30-27s28 7 30 27z"/><path fill="#5b3a29" d="M22 36c0-16 8-23 18-23s18 7 18 23v12H22z"/><ellipse cx="40" cy="37" rx="13" ry="16" fill="#e2b394"/>'),logo:svg('width="200" height="64" viewBox="0 0 200 64"><path d="M8 46V28l18-15 18 15v18M4 54q11-8 22 0t22 0" fill="none" stroke="#1d4b57" stroke-width="4"/><text x="60" y="30" font-family="Georgia" font-size="19" fill="#1d4b57">Hearth &amp; Harbor</text><text x="60" y="50" font-family="Arial" font-size="13" fill="#1d4b57">Realty</text>')}}const m=location.hash.match(/^#t=([\w-]+)/);if(m){try{const T=dec(m[1]);if(!Array.isArray(T.h)||!T.h.length)throw 0;drawClient(T);return}catch(e){toast("This link is incomplete. Ask your agent to send it again.")}}
  const s=load('showing-day',null);if(s&&Array.isArray(s.homes)&&s.start){S={...fresh(),...s};if(!B.name&&!s.sample&&(s.agent||s.phone)){B.name=s.agent||'';B.phone=s.phone||'';saveB()}if(!s.sample||B.name){S.agent=B.name;S.phone=B.phone}view=S.homes.length?'day':'plan'}else if(!HOSTED){S=sample();bestOrder();view='day'}
  drawPlan();show();const mine=location.hash.match(/^#p=([\w-]+)/);if(mine){history.replaceState(null,'',location.pathname+location.search);takeDay(mine[1])}
- if(!S.sample&&HOSTED)locateAll().then(()=>view==='day'&&!$('day').hidden&&drawDay())}
+ if(!S.sample&&HOSTED)locateAll().then(()=>{save();return view==='day'&&!$('day').hidden&&drawDay()})}
 addEventListener('hashchange',boot);boot();if(!location.hash)tidyPdfs();
 if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
