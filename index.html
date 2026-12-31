@@ -74,13 +74,13 @@ input[type=color]{padding:4px;height:44px}
  <label style="margin-top:12px">Starting from (optional)<input id="start" placeholder="Office or meeting spot, town" autocomplete="off"></label>
  <p class="soft" id="startMsg" role="status"></p>
  <div class="row"><button class="main" id="go">Plan my day</button><button id="reset">Start a new day</button><button id="sample">Load sample day</button></div>
- <p class="soft">Showing Day 0.9</p>
+ <p class="soft">Showing Day 1.0</p>
 </section>
 <section id="day" hidden>
  <svg id="map" role="img" aria-label="Map of the homes in showing order"></svg>
  <p class="soft" id="mapNote"></p>
  <h2 id="dayHead"></h2><p id="daySum"></p><p class="bad" id="dayBad" role="status"></p>
- <div class="row"><button class="main" id="best">Find the best order</button><button id="finish" hidden>Finish this day</button></div>
+ <div class="row"><button class="main" id="best">Find the best order</button><button id="toTeam">Send to team member</button><button id="finish" hidden>Finish this day</button></div>
  <div id="calDay"></div>
  <p class="soft" id="orderNote"></p>
  <div id="stops" style="margin-top:14px"></div>
@@ -95,6 +95,11 @@ input[type=color]{padding:4px;height:44px}
  <p>Your client taps one link to see the day, get directions, open each listing, and rate and take notes. No app or sign-in needed.</p>
  <div class="row"><button class="main" id="shareLink">Send client page</button><button id="copyLink">Copy link</button><button id="preview">See what they'll see</button></div>
  <p class="soft" id="linkNote"></p>
+ <h2 id="teamHead">Showing assistant or team member</h2>
+ <p>Send the whole day to whoever is covering it: times, addresses, listing links, directions and your showing instructions.</p>
+ <label class="check"><input type="checkbox" id="teamPriv">Also include my other private notes</label>
+ <div class="row"><button class="main" id="teamSend">Send schedule page</button><button id="teamText">Send as text</button><button id="teamCal">Send calendar file</button><button id="teamPreview">See what they'll see</button></div>
+ <p class="soft">These include details such as lockbox codes, and anyone with the link can open the page. Send them only to people allowed to have that information, never to clients.</p>
  <h2>MLS sheets (PDF)</h2>
  <p>Add the PDFs from your MLS, then send them in a text or email. One PDF with every home works too.</p>
  <div id="pdfs"></div>
@@ -105,7 +110,7 @@ input[type=color]{padding:4px;height:44px}
  <label class="check"><input type="checkbox" id="lists" checked>Add the listing links you pasted</label>
  <textarea id="msg" rows="12" readonly aria-label="Itinerary message"></textarea>
  <div class="row"><button class="main" id="shareMsg">Send list</button><button id="copyMsg">Copy list</button></div>
- <p class="soft">Your showing instructions and private notes are never included in the list or the client page.</p>
+ <p class="soft">Your showing instructions and private notes are never included in this list or the client page.</p>
 </section>
 <section id="saved" hidden>
  <h2>Saved showings</h2>
@@ -213,7 +218,7 @@ function addHomes(list){if(S.sample&&list.length){const was=S;S=fresh(S);toast('
  got.forEach(recall);S.homes.push(...got);save();drawPlan();got.forEach(locate);
  $('addMsg').textContent=`Added ${got.length} ${got.length===1?'home':'homes'}.`+(isNew.length>room?` The limit is 12 a day, so ${isNew.length-room} didn't fit.`:'')+(list.length>isNew.length?' Duplicates were skipped.':'')}
 /* calendar: Apple and Outlook get one event per home, Google gets one event for the whole tour */
-const calText = (t) => String(t == null ? "" : t).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").slice(0, 700).replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
+const calText = (t) => String(t == null ? "" : t).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").slice(0, 5000).replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
 const calWeb = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href.slice(0, 400) : ""; } catch (e) { return ""; } };
 function calTime(date, minutes) {
   const [y, m, d] = date.split("-").map(Number), t = new Date(Date.UTC(y, m - 1, d, 0, minutes));
@@ -236,10 +241,10 @@ function buildCalendar(t) {
   const now = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z", n = t.h.length;
   const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Showing Day//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
   for (let i = 0; i < n; i++) {
-    const [id, st, end, addr, url] = Array.isArray(t.h[i]) ? t.h[i] : [];
+    const [id, st, end, addr, url, more] = Array.isArray(t.h[i]) ? t.h[i] : [];
     if (!/^\w{3,12}$/.test(id) || !(st >= 0 && st < 2880) || !(end > st && end < 3200) || !addr) return null;
     const web = calWeb(url), who = [t.a, t.p].filter(Boolean).join(", ");
-    const notes = [`Home ${i + 1} of ${n}. Times can shift a little on the day.`, web && "Listing: " + web, who && "Agent: " + who].filter(Boolean).join("\n");
+    const notes = [`Home ${i + 1} of ${n}. Times can shift a little on the day.`, more && "Showing instructions: " + more, web && "Listing: " + web, who && "Agent: " + who].filter(Boolean).join("\n");
     L.push("BEGIN:VEVENT", `UID:${t.i}-${id}@showing-day`, "DTSTAMP:" + now, "DTSTART:" + calTime(t.d, st), "DTEND:" + calTime(t.d, end),
       "SUMMARY:" + calText("Home showing: " + addr), "LOCATION:" + calText(addr), "DESCRIPTION:" + calText(notes), "END:VEVENT");
   }
@@ -306,7 +311,7 @@ $('finish').onclick=()=>{save();OPEN.add(S.id);OPEN.add('c:'+S.client.trim().toL
 const cell=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v)&&isNaN(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},csv=R=>'\uFEFF'+R.map(x=>x.map(cell).join(',')).join('\r\n');
 async function give(name,text,type){if(!HOSTED){toast('Downloads work in the live version, not in this preview.');return false}const f=new File([text],name,{type});
  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return true}catch(e){if(e.name==='AbortError')return false}
- const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);return true}
+ const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4);return 'saved'}
 const us=d=>d.slice(5,7)+'/'+d.slice(8)+'/'+d.slice(0,4);
 $('dlTrips').onclick=()=>give(`Showing-trips-${$('year').value}.csv`,csv([['Date','Client','Business purpose','Started from','Locations visited','Number of locations','Miles driven','Parking and tolls','Notes','App estimate (not a record)'],...yearDays().map(x=>[us(x.date),x.client,'Showing homes to a buyer client',x.start,seen(x).map(t=>t[1]).join('; '),seen(x).length,x.miles,x.tolls,x.note,x.miles===''?est(x)??'':''])]),'text/csv');
 $('dlStops').onclick=()=>give(`Showing-locations-${$('year').value}.csv`,csv([['Date','Planned time','Client','Address','Business purpose'],...yearDays().flatMap(x=>seen(x).map(t=>[us(x.date),clock(t[2]),x.client,t[1],'Showing homes to a buyer client']))]),'text/csv');
@@ -359,7 +364,7 @@ function takeDay(code){let d;try{d=unpackDay(dec(code))}catch(e){toast('That lin
  const same=JSON.stringify(packDay())===JSON.stringify((x=>{const o=S;S={...x,agent:o.agent,phone:o.phone};const r=packDay();S=o;return r})(d));
  if(S.homes.length&&!S.sample&&!same)card(`Load the day for ${nice(d.date)} with ${d.homes.length} ${d.homes.length===1?'home':'homes'}? It replaces the day already here (${nice(S.date)}, ${S.homes.length} ${S.homes.length===1?'home':'homes'}).`,[['Load it',put,true],['Keep what I have',()=>{}]]);else put()}
 /* true when the pasted text was one of our links */
-function linkIn(t){const m=t.match(/#([pt])=([\w-]+)/);if(!m)return false;$('paste').value='';if(m[1]==='t')toast('That is a client link. Use the link from "Send to my phone" instead.');else takeDay(m[2]);return true}
+function linkIn(t){const m=t.match(/#([pta])=([\w-]+)/);if(!m)return false;$('paste').value='';if(m[1]!=='p')toast('That is a link for a client or team member. Use the link from "Send to my phone" instead.');else takeDay(m[2]);return true}
 $('paste').addEventListener('input',()=>linkIn($('paste').value));
 $('mailMe').onclick=()=>{if(!readyMe())return;const u='mailto:?subject='+encodeURIComponent('My showings, '+nice(S.date))+'&body='+encodeURIComponent('Open this on your phone:\n\n'+myLink()+'\n\nThis link is for you, not your client. It includes your showing instructions and private notes.');if(u.length>1950){copy(myLink(),'Link copied. Paste it into an email to yourself.');return}location.href=u};
 $('copyMe').onclick=()=>readyMe()&&copy(myLink(),'Link copied. Send it to yourself.');
@@ -379,7 +384,7 @@ $('reset').onclick=()=>{undoable('New day started');S=fresh(S);$('addMsg').textC
 $('sample').onclick=()=>{undoable('Sample day loaded');S=sample();bestOrder();save();go('day')};
 
 /* day */
-function drawDay(){const D=schedule(),n=D.length;$('calDay').innerHTML=n?calHtml(pack()):'';$('finish').hidden=!n||S.sample||S.date>today()||!!recOf(S.id)?.done;$('dayHead').textContent=nice(S.date);
+function drawDay(){const D=schedule(),n=D.length;$('toTeam').hidden=!n;$('calDay').innerHTML=n?calHtml(pack()):'';$('finish').hidden=!n||S.sample||S.date>today()||!!recOf(S.id)?.done;$('dayHead').textContent=nice(S.date);
  if(!n){$('daySum').textContent='Add homes on the Plan tab to see your day.';$('stops').innerHTML='';$('dayBad').textContent='';$('best').hidden=true;$('orderNote').textContent='';$('map').style.display='none';$('mapNote').textContent='';return}
  $('best').hidden=n<2;$('orderNote').textContent=n<2?'':(S.hand?'Your own order. ':'')+'Change a start time or length, or drag the lines to move a home. Later showings adjust.';$('map').style.display='';const drv=D.reduce((a,d)=>a+(d.drv||0),0),conf=S.homes.filter(h=>h.lock!=null).length;
  $('daySum').textContent=`${n} ${n===1?'home':'homes'}, ${clock(D[0].st)} to ${clock(D[n-1].end)}. About ${drv} minutes of driving. ${conf} of ${n} confirmed.`;
@@ -448,11 +453,20 @@ const pack=()=>({v:1,i:S.id,a:S.agent,p:S.phone,b:packB(),c:S.client,d:S.date,h:
 const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
 const link=()=>location.href.split('#')[0]+'#t='+enc(pack());
+const packTeam=()=>{const pv=$('teamPriv').checked;return {...pack(),k:'team',h:schedule().map(d=>[d.h.id,d.st,d.end,d.h.addr,d.h.info,shortU(d.h.url),d.h.how||'',pv?d.h.priv||'':''])}};
+const teamHow=h=>[h[6],h[7]&&'Note: '+h[7]].filter(Boolean).join('\n');
+const teamText=()=>{const T=packTeam();return `Showing schedule for ${nice(S.date)}${S.client?', client: '+S.client:''}\n\n`+T.h.map((h,i)=>[`${i+1}. ${clock(h[1])} to ${clock(h[2])}  ${h[3]}`,teamHow(h)&&'Instructions: '+teamHow(h),longU(h[5])&&'Listing: '+longU(h[5]),'Directions: '+mapUrl(h[3])].filter(Boolean).join('\n')).join('\n\n')+(by()?'\n\n'+by():'')};
 async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m)}catch(e){toast("Copy didn't work here. Press and hold the text to copy it.")}}
 async function share(t,m){if(HOSTED&&navigator.share)try{await navigator.share({text:t});return}catch(e){if(e.name==='AbortError')return}copy(t,m)}
 const ready=()=>{if(!S.homes.length){toast('Add homes on the Plan tab first.');return false}if(!HOSTED){toast('The link works in the phone version. Tap "See what they\'ll see" to try the page.');return false}return true};
 const linkMsg=()=>`Hi${S.client?' '+S.client:''}, here's our showing plan for ${nice(S.date)}, with directions and a place for your notes: ${link()}`;
 $('shareLink').onclick=()=>ready()&&share(linkMsg(),'Message copied. Paste it into a text or email.');$('copyLink').onclick=()=>ready()&&copy(link(),'Link copied');
+const some=()=>S.homes.length?true:(toast('Add homes on the Plan tab first.'),false);
+$('teamSend').onclick=()=>ready()&&share(`Showing schedule for ${nice(S.date)}, with instructions and links. For you only, please don't forward: ${location.href.split('#')[0]}#a=${enc(packTeam())}`,'Message copied. Paste it into a text or email.');
+$('teamText').onclick=()=>some()&&share(teamText(),'Schedule copied. Paste it into a text or email.');
+$('teamPreview').onclick=()=>some()&&drawClient(packTeam(),true);
+$('teamCal').onclick=async()=>{if(!some())return;const T=packTeam(),f=buildCalendar({i:T.i,d:T.d,a:T.a,p:T.p,h:T.h.map(h=>[h[0],h[1],h[2],inState(h[3]),longU(h[5]),teamHow(h)])});if(!f)return toast("The calendar file couldn't be made. Check the times on the Day tab.");const how=await give('showing-schedule.ics',f,'text/calendar');if(how==='saved')toast('Calendar file saved. Attach it to a text or email.')};
+$('toTeam').onclick=()=>{go('send');$('teamHead').scrollIntoView({block:'start'})};
 $('shareMsg').onclick=()=>share(listText(),'List copied. Paste it into a text or email.');$('copyMsg').onclick=()=>copy(listText(),'List copied');
 $('lists').onchange=$('maps').onchange=()=>$('msg').value=listText();$('preview').onclick=()=>S.homes.length?drawClient(pack(),true):toast('Add homes on the Plan tab first.');
 /* PDFs: kept on this device (IndexedDB), in memory so the share sheet opens on the tap */
@@ -471,17 +485,17 @@ $('preview2').onclick=()=>drawClient(S.homes.length?pack():(()=>{const o=S;S=sam
 function drawSend(){loadPdfs();$('brandNudge').textContent=B.name?'':'Add your name, photo and logo on the Branding tab so your client page is yours.';$('msg').value=listText();$('linkNote').textContent='If the plan changes, send a new link. Notes your client already saved stay put. Anyone with the link can see the addresses and times.'}
 
 /* client page */
-function drawClient(T,prev){const K='showing-notes-'+T.i,N=load(K,{}),R=['Love it','Maybe','Not for us'],box=$('clientView');const b=readB(T.b),con=contact(b,T);paint(b,T,prev);document.title='Your home tour';for(const s of ['plan','day','send','brand','saved','incoming'])$(s).hidden=true;$('nav').hidden=true;box.hidden=false;
- $('title').textContent='Your home tour';$('sub').textContent=nice(T.d);
- const H=T.h.filter(h=>Array.isArray(h)&&h[3]).map(h=>({id:String(h[0]),st:+h[1]||0,end:+h[2]||0,addr:String(h[3]),info:String(h[4]||''),url:longU(h[5])}));
- box.innerHTML=(prev?'<div class="row"><button id="back">Back to my planner</button></div><p class="soft">This is the page your client gets.</p>':'')+`<p>${T.c?'Hi '+esc(T.c)+'. ':''}We'll see ${H.length} ${H.length===1?'home':'homes'}, starting at ${clock(H[0]?.st||0)}. Times can shift a little on the day.</p>`+(con?`<div class="row" style="margin-bottom:16px">${con}</div>`:'')+`<div style="margin-bottom:16px">${calHtml(T)}</div>`+
- H.map((h,i)=>{const n=N[h.id]||{};return `<div class="stop" data-id="${esc(h.id)}"><div><div class="time">${clock(h.st)}</div><div class="soft">to ${clock(h.end)}</div></div><div><b>${i+1}. ${esc(h.addr)}</b>${h.info?`<p class="soft">${esc(h.info)}</p>`:''}</div><div style="grid-column:1/-1"><div class="row" style="margin-top:0"><a class="btn" target="_blank" rel="noopener" href="${appleUrl(h.addr)}">Apple Maps</a><a class="btn" target="_blank" rel="noopener" href="${mapUrl(h.addr)}">Google Maps</a>${listBtn(h.url,h.addr,T.b?.[7])}</div>
- <div class="row rate" role="group" aria-label="Your rating">${R.map(r=>`<button data-r="${r}" aria-pressed="${n.r===r}">${r}</button>`).join('')}</div><label style="margin-top:10px">My notes<textarea id="cn-${i}" rows="3" placeholder="What stood out? Any questions?">${esc(n.t)}</textarea></label></div></div>`}).join('')+
- `<h2>After the tour</h2><p>Your notes are saved only on this phone, in this browser. ${T.a?esc(T.a):'Your agent'} sees them only if you send them.</p><div class="row"><button class="main" id="sendNotes">Send my notes</button><button id="copyNotes">Copy my notes</button></div><h2>Contact ${esc(T.a||'your agent')}</h2><p>${[b?.co,T.p,b?.email,b?.web&&new URL(b.web).hostname.replace(/^www\./,'')].filter(Boolean).map(esc).join('<br>')||'Reply to the message that brought you here.'}</p>${con?`<div class="row">${con}</div>`:''}`;
+function drawClient(T,prev){const team=T.k==='team',K='showing-notes-'+(team?'team-':'')+T.i,N=load(K,{}),R=team?['Loved it','Maybe','Not for them']:['Love it','Maybe','Not for us'],box=$('clientView');const b=readB(T.b),con=contact(b,T);paint(b,T,prev);document.title=team?'Showing schedule':'Your home tour';for(const s of ['plan','day','send','brand','saved','incoming'])$(s).hidden=true;$('nav').hidden=true;box.hidden=false;
+ $('title').textContent=team?'Showing schedule':'Your home tour';$('sub').textContent=nice(T.d);
+ const H=T.h.filter(h=>Array.isArray(h)&&h[3]).map(h=>({id:String(h[0]),st:+h[1]||0,end:+h[2]||0,addr:String(h[3]),info:String(h[4]||''),url:longU(h[5]),how:team?String(h[6]||''):'',priv:team?String(h[7]||''):''}));
+ box.innerHTML=(prev?'<div class="row"><button id="back">Back to my planner</button></div><p class="soft">This is the page your '+(team?'team member':'client')+' gets.</p>':'')+(team?`<p>${H.length} ${H.length===1?'home':'homes'}${T.c?' with '+esc(T.c):''}, starting at ${clock(H[0]?.st||0)}.</p><p class="soft">This page has private showing instructions. Please don't forward it or show it to clients.</p>`:`<p>${T.c?'Hi '+esc(T.c)+'. ':''}We'll see ${H.length} ${H.length===1?'home':'homes'}, starting at ${clock(H[0]?.st||0)}. Times can shift a little on the day.</p>`)+(con?`<div class="row" style="margin-bottom:16px">${con}</div>`:'')+`<div style="margin-bottom:16px">${calHtml(T)}</div>`+
+ H.map((h,i)=>{const n=N[h.id]||{};return `<div class="stop" data-id="${esc(h.id)}"><div><div class="time">${clock(h.st)}</div><div class="soft">to ${clock(h.end)}</div></div><div><b>${i+1}. ${esc(h.addr)}</b>${h.info?`<p class="soft">${esc(h.info)}</p>`:''}</div><div style="grid-column:1/-1">${h.how?`<div class="how" style="margin-top:0"><strong>Showing instructions</strong><br>${telLinks(h.how)}</div>`:''}${h.priv?`<div class="how"><strong>Note</strong><br>${telLinks(h.priv)}</div>`:''}<div class="row" style="margin-top:0"><a class="btn" target="_blank" rel="noopener" href="${appleUrl(h.addr)}">Apple Maps</a><a class="btn" target="_blank" rel="noopener" href="${mapUrl(h.addr)}">Google Maps</a>${listBtn(h.url,h.addr,T.b?.[7])}</div>
+ <div class="row rate" role="group" aria-label="${team?'How the client felt':'Your rating'}">${R.map(r=>`<button data-r="${r}" aria-pressed="${n.r===r}">${r}</button>`).join('')}</div><label style="margin-top:10px">My notes<textarea id="cn-${i}" rows="3" placeholder="${team?'Client feedback, questions, anything to report':'What stood out? Any questions?'}">${esc(n.t)}</textarea></label></div></div>`}).join('')+
+ `<h2>After the ${team?'showings':'tour'}</h2><p>Your notes are saved only on this phone, in this browser. ${T.a?esc(T.a):'Your agent'} sees them only if you send them.</p><div class="row"><button class="main" id="sendNotes">Send my notes</button><button id="copyNotes">Copy my notes</button></div><h2>Contact ${esc(T.a||'your agent')}</h2><p>${[b?.co,T.p,b?.email,b?.web&&new URL(b.web).hostname.replace(/^www\./,'')].filter(Boolean).map(esc).join('<br>')||'Reply to the message that brought you here.'}</p>${con?`<div class="row">${con}</div>`:''}`;
  const put=(id,o)=>{N[id]={...N[id],...o};store(K,N)};
  box.oninput=e=>{const id=e.target.closest('[data-id]')?.dataset.id;if(id)put(id,{t:e.target.value})};
  box.onclick=e=>{const r=e.target.dataset.r;if(!r)return;const s=e.target.closest('[data-id]'),v=N[s.dataset.id]?.r===r?'':r;put(s.dataset.id,{r:v});s.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===v))};
- const txt=()=>{const L=H.filter(h=>N[h.id]?.r||N[h.id]?.t?.trim());return L.length?`My notes from ${nice(T.d)}:\n\n`+L.map(h=>`${h.addr}${N[h.id].r?'\nRating: '+N[h.id].r:''}${N[h.id].t?.trim()?'\n'+N[h.id].t.trim():''}`).join('\n\n'):''};
+ const txt=()=>{const L=H.filter(h=>N[h.id]?.r||N[h.id]?.t?.trim());return L.length?`${team?'Showing feedback':'My notes'} from ${nice(T.d)}${team&&T.c?', client: '+T.c:''}:\n\n`+L.map(h=>`${h.addr}${N[h.id].r?'\nRating: '+N[h.id].r:''}${N[h.id].t?.trim()?'\n'+N[h.id].t.trim():''}`).join('\n\n'):''};
  $('sendNotes').onclick=()=>txt()?share(txt(),'Notes copied. Paste them into a text or email.'):toast('Rate a home or write a note first.');$('copyNotes').onclick=()=>txt()?copy(txt(),'Notes copied'):toast('Rate a home or write a note first.');
  if(prev)$('back').onclick=()=>show();scrollTo(0,0)}
 
@@ -490,7 +504,7 @@ function go(v){$('incoming').hidden=true;view=v;show();scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));addEventListener('resize',()=>view==='day'&&!$('day').hidden&&drawMap());
 function boot(){
  if(!HOSTED&&!LOG.days.length){const y=new Date().getFullYear(),k=S;for(const [c,ago,a,b,m] of [['Alex',9,0,3,'41.5'],['Alex',23,3,6,''],['Morgan & Sam',16,1,5,'52']]){S=sample();S.sample=false;S.client=c;S.homes=S.homes.slice(a,b);const d=new Date();d.setDate(d.getDate()-ago);S.date=iso(d);logDay();const x=recOf(S.id);x.done=true;x.miles=m}S=k}
- if(!HOSTED&&!B.name){const svg=x=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" '+x+'</svg>');B={...B,name:'Jordan Taylor',co:'Hearth & Harbor Realty',phone:'(781) 555-0142',email:'jordan@example.com',web:'https://example.com/',color:'#1d4b57',photo:svg('viewBox="0 0 80 80"><path fill="#d8e3e2" d="M0 0h80v80H0z"/><path fill="#1d4b57" d="M10 80c2-20 14-27 30-27s28 7 30 27z"/><path fill="#5b3a29" d="M22 36c0-16 8-23 18-23s18 7 18 23v12H22z"/><ellipse cx="40" cy="37" rx="13" ry="16" fill="#e2b394"/>'),logo:svg('width="200" height="64" viewBox="0 0 200 64"><path d="M8 46V28l18-15 18 15v18M4 54q11-8 22 0t22 0" fill="none" stroke="#1d4b57" stroke-width="4"/><text x="60" y="30" font-family="Georgia" font-size="19" fill="#1d4b57">Hearth &amp; Harbor</text><text x="60" y="50" font-family="Arial" font-size="13" fill="#1d4b57">Realty</text>')}}const m=location.hash.match(/^#t=([\w-]+)/);if(m){try{const T=dec(m[1]);if(!Array.isArray(T.h)||!T.h.length)throw 0;drawClient(T);return}catch(e){toast("This link is incomplete. Ask your agent to send it again.")}}
+ if(!HOSTED&&!B.name){const svg=x=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" '+x+'</svg>');B={...B,name:'Jordan Taylor',co:'Hearth & Harbor Realty',phone:'(781) 555-0142',email:'jordan@example.com',web:'https://example.com/',color:'#1d4b57',photo:svg('viewBox="0 0 80 80"><path fill="#d8e3e2" d="M0 0h80v80H0z"/><path fill="#1d4b57" d="M10 80c2-20 14-27 30-27s28 7 30 27z"/><path fill="#5b3a29" d="M22 36c0-16 8-23 18-23s18 7 18 23v12H22z"/><ellipse cx="40" cy="37" rx="13" ry="16" fill="#e2b394"/>'),logo:svg('width="200" height="64" viewBox="0 0 200 64"><path d="M8 46V28l18-15 18 15v18M4 54q11-8 22 0t22 0" fill="none" stroke="#1d4b57" stroke-width="4"/><text x="60" y="30" font-family="Georgia" font-size="19" fill="#1d4b57">Hearth &amp; Harbor</text><text x="60" y="50" font-family="Arial" font-size="13" fill="#1d4b57">Realty</text>')}}const m=location.hash.match(/^#[ta]=([\w-]+)/);if(m){try{const T=dec(m[1]);if(!Array.isArray(T.h)||!T.h.length)throw 0;drawClient(T);return}catch(e){toast("This link is incomplete. Ask your agent to send it again.")}}
  const s=load('showing-day',null);if(s&&Array.isArray(s.homes)&&s.start){S={...fresh(),...s};if(!B.name&&!s.sample&&(s.agent||s.phone)){B.name=s.agent||'';B.phone=s.phone||'';saveB()}if(!s.sample||B.name){S.agent=B.name;S.phone=B.phone}view=S.homes.length?'day':'plan'}else if(!HOSTED){S=sample();bestOrder();view='day'}
  drawPlan();show();const mine=location.hash.match(/^#p=([\w-]+)/);if(mine){history.replaceState(null,'',location.pathname+location.search);takeDay(mine[1])}
  if(!S.sample&&HOSTED)locateAll().then(()=>{save();return view==='day'&&!$('day').hidden&&drawDay()})}
