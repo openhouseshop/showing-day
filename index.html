@@ -74,7 +74,7 @@ input[type=color]{padding:4px;height:44px}
  <label style="margin-top:12px">Starting from (optional)<input id="start" placeholder="Office or meeting spot, town" autocomplete="off"></label>
  <p class="soft" id="startMsg" role="status"></p>
  <div class="row"><button class="main" id="go">Plan my day</button><button id="reset">Start a new day</button><button id="sample">Load sample day</button></div>
- <p class="soft">Showing Day 1.4</p>
+ <p class="soft">Showing Day 1.5</p>
 </section>
 <section id="day" hidden>
  <svg id="map" role="img" aria-label="Map of the homes in showing order"></svg>
@@ -269,10 +269,22 @@ let calOk=false,calAsked=0;
 async function askCal(){if(!HOSTED||calOk||Date.now()-calAsked<6e4)return;calAsked=Date.now();try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000),d=await(await fetch(BRAND_API,{signal:c.signal})).json();clearTimeout(t);calOk=d.calendar===true;if(calOk)document.querySelectorAll('[data-ics]').forEach(a=>a.href=icsUrl(CAL))}catch(e){}}
 let CAL=null;
 const icsUrl=c=>calOk?BRAND_API+'cal/home-tour.ics?d='+enc(c):isIOS?'data:text/calendar;charset=utf-8,'+encodeURIComponent(buildCalendar(c)||''):'#';
-function gcal(c){const h=c.h,a=h[0],z=h[h.length-1],q=new URLSearchParams({action:'TEMPLATE',text:'Home showings ('+h.length+')',dates:calTime(c.d,a[1])+'/'+calTime(c.d,z[2]),location:a[3],details:h.map(x=>clock(x[1])+'  '+x[3]+(x[4]&&h.length<8?'\n'+x[4]:'')).join('\n')+'\n\nTimes can shift a little on the day.'+(c.a||c.p?'\nAgent: '+[c.a,c.p].filter(Boolean).join(', '):'')});return 'https://calendar.google.com/calendar/render?'+q}
+/* Google's links hold one event each, so there is one per home plus the whole day in one */
+const gLink=(text,d,a,z,location,details)=>'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text,dates:calTime(d,a)+'/'+calTime(d,z),location,details:details.slice(0,4000)});
+const calWho=c=>c.a||c.p?'\nAgent: '+[c.a,c.p].filter(Boolean).join(', '):'';
+const gOne=(c,h,i)=>gLink('Home showing: '+h[3],c.d,h[1],h[2],h[3],`Home ${i+1} of ${c.h.length}. Times can shift a little on the day.`+(h[5]?'\nShowing instructions: '+h[5]:'')+(h[4]?'\nListing: '+h[4]:'')+calWho(c));
+const gAll=c=>gLink('Home showings ('+c.h.length+')',c.d,Math.min(...c.h.map(h=>h[1])),Math.max(...c.h.map(h=>h[2])),c.h[0][3],c.h.map(h=>clock(h[1])+'  '+h[3]+(h[5]?'\nInstructions: '+h[5]:'')+(h[4]&&c.h.length<8?'\n'+h[4]:'')).join('\n')+'\n\nTimes can shift a little on the day.'+calWho(c));
 /* T is the client itinerary, so private notes and the client's name are never in it */
-function calHtml(T){const c=CAL={i:String(T.i||'').replace(/\W/g,'')||'tour',d:T.d,a:T.a||'',p:T.p||'',h:T.h.filter(h=>Array.isArray(h)&&h[3]&&h[2]>h[1]).slice(0,12).map((h,i)=>[/^\w{3,12}$/.test(h[0])?h[0]:'stop'+i,+h[1],+h[2],inState(String(h[3])),longU(h[5])])};if(!buildCalendar(c))return '';askCal();
- return `<details class="cal"><summary>Add to calendar</summary><div class="row"><a class="btn" data-ics href="${esc(icsUrl(c))}">Apple or Outlook</a><a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(gcal(c))}">Google Calendar</a></div><p class="soft">Apple and Outlook add each showing separately. Google adds one event with the whole schedule. If the plan changes, delete the old events and add them again.</p></details>`}
+/* T is the client itinerary. hows (agent only) adds the showing instructions. Those go in the file made on this
+   device and in the agent's own Google links, never in the link to the Worker. */
+let CALX=null;
+function calHtml(T,hows){const c=CAL={i:String(T.i||'').replace(/\W/g,'')||'tour',d:T.d,a:T.a||'',p:T.p||'',h:T.h.filter(h=>Array.isArray(h)&&h[3]&&h[2]>h[1]).slice(0,12).map((h,i)=>[/^\w{3,12}$/.test(h[0])?h[0]:'stop'+i,+h[1],+h[2],inState(String(h[3])),longU(h[5])])};if(!buildCalendar(c))return '';askCal();
+ const x={...c,h:c.h.map(h=>[...h,hows?.[h[0]]||''])},full=x.h.some(h=>h[5]);if(hows)CALX=x;
+ return `<details class="cal" data-cal="1"><summary>Add to calendar</summary><p><strong>Apple or Outlook</strong></p><div class="row" style="margin-top:4px">${full?'<button class="main" id="calFull">Add with instructions</button>':''}<a class="btn" data-ics href="${esc(icsUrl(c))}">${full?'Without instructions':'Add every showing'}</a></div>
+ <p class="soft">Each showing is its own entry.${full?(isIOS?' With instructions: choose Mail, send it to yourself, then tap the attachment in the email and Add All.':' With instructions: open the file that downloads, and your calendar adds each one.'):''}</p>
+ <p><strong>Google Calendar</strong></p><div class="row" style="margin-top:4px">${x.h.map((h,i)=>`<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(gOne(x,h,i))}" aria-label="Add home ${i+1}, ${esc(h[3])}, to Google Calendar">${i+1}. ${clock(h[1])}</a>`).join('')}<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(gAll(x))}">Whole day in one</a></div>
+ <p class="soft">Tap each showing, then Save.${full?' Instructions are in the notes.':''} If the plan changes, delete the old entries and add them again.</p></details>`}
+$('calDay').addEventListener('click',async e=>{if(e.target.id!=='calFull')return;const how=await give('showings-'+CALX.d+'.ics',buildCalendar(CALX),'text/calendar');if(how==='saved')toast('Calendar file saved. Open it to add your showings.')});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-ics]');if(!a||calOk||isIOS&&HOSTED)return;e.preventDefault();give('home-tour.ics',buildCalendar(CAL),'text/calendar')});
 
 /* saved showings. One record per day; a day marked done stays as it was. */
@@ -409,7 +421,7 @@ $('reset').onclick=()=>{undoable('New day started');S=fresh(S);$('addMsg').textC
 $('sample').onclick=()=>{undoable('Sample day loaded');S=sample();bestOrder();save();go('day')};
 
 /* day */
-function drawDay(){const D=schedule(),n=D.length;$('toTeam').hidden=!n;$('calDay').innerHTML=n?calHtml(pack()):'';$('finish').hidden=!n||S.sample||S.date>today()||!!recOf(S.id)?.done;$('dayHead').textContent=nice(S.date);
+function drawDay(){const D=schedule(),n=D.length;$('toTeam').hidden=!n;const calOpen=$('calDay').querySelector('details')?.open;$('calDay').innerHTML=n?calHtml(pack(),Object.fromEntries(S.homes.map(h=>[h.id,h.how||'']))):'';if(calOpen&&n)$('calDay').querySelector('details').open=true;$('finish').hidden=!n||S.sample||S.date>today()||!!recOf(S.id)?.done;$('dayHead').textContent=nice(S.date);
  if(!n){$('daySum').textContent='Add homes on the Plan tab to see your day.';$('stops').innerHTML='';$('dayBad').textContent='';$('fit').hidden=true;$('best').hidden=true;$('orderNote').textContent='';$('map').style.display='none';$('mapNote').textContent='';return}
  $('best').hidden=n<2;$('orderNote').textContent=n<2?'':(S.hand?'Your own order. ':'')+'Change a start time or length, or drag the lines to move a home. Later showings adjust.';$('map').style.display='';const drv=D.reduce((a,d)=>a+(d.drv||0),0),conf=S.homes.filter(h=>h.lock!=null).length;
  $('daySum').textContent=`${n} ${n===1?'home':'homes'}, ${clock(D[0].st)} to ${clock(D[n-1].end)}. About ${drv} minutes of driving. ${conf} of ${n} confirmed.`;
