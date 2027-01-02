@@ -74,7 +74,7 @@ input[type=color]{padding:4px;height:44px}
  <label style="margin-top:12px">Starting from (optional)<input id="start" placeholder="Office or meeting spot, town" autocomplete="off"></label>
  <p class="soft" id="startMsg" role="status"></p>
  <div class="row"><button class="main" id="go">Plan my day</button><button id="reset">Start a new day</button><button id="sample">Load sample day</button></div>
- <p class="soft">Showing Day 1.2</p>
+ <p class="soft">Showing Day 1.3</p>
 </section>
 <section id="day" hidden>
  <svg id="map" role="img" aria-label="Map of the homes in showing order"></svg>
@@ -95,7 +95,9 @@ input[type=color]{padding:4px;height:44px}
  <p class="soft" id="linkNote"></p>
  <div class="desk"><h2>Send to my phone (private)</h2>
  <p>Email or text yourself this link, then open it on your phone. The whole day comes with it.</p>
- <div class="row"><button class="main" id="mailMe">Email it to myself</button><button id="copyMe">Copy private link</button></div>
+ <label>My email opens in<select id="mailApp"><option value="">Choose your email</option><option value="gmail">Gmail</option><option value="yahoo">Yahoo Mail</option><option value="office">Outlook on the web (work)</option><option value="live">Outlook.com (personal)</option><option value="app">A mail program on this computer</option></select></label>
+ <div class="row"><button class="main" id="mailMe">Email it to myself</button><button id="copyRich">Copy for email</button><button id="copyMe">Copy private link</button></div>
+ <p class="soft" id="mailMsg" role="status">Copy for email pastes as one short, clickable line.</p>
  <p class="soft">On an iPhone with the Home Screen app: copy the link, open the app and paste it into the address box. This link includes your showing instructions and private notes, so send it only to yourself.</p></div>
  <h2 id="teamHead">Showing assistant or team member</h2>
  <p>Send the whole day to whoever is covering it: times, addresses, listing links, directions and your showing instructions.</p>
@@ -378,7 +380,18 @@ function takeDay(code){let d;try{d=unpackDay(dec(code))}catch(e){toast('That lin
 /* true when the pasted text was one of our links */
 function linkIn(t){const m=t.match(/#([ptas])=([\w-]+)/);if(!m)return false;$('paste').value='';if(m[1]!=='p')toast('That is a link for a client or team member. Use the private link from "Send to my phone" instead.');else takeDay(m[2]);return true}
 $('paste').addEventListener('input',()=>linkIn($('paste').value));
-$('mailMe').onclick=()=>{if(!readyMe())return;const u='mailto:?subject='+encodeURIComponent('My showings, '+nice(S.date))+'&body='+encodeURIComponent('Open this on your phone:\n\n'+myLink()+'\n\nThis link is for you, not your client. It includes your showing instructions and private notes.');if(u.length>1950){copy(myLink(),'Private link copied. Paste it into an email to yourself only.');return}location.href=u};
+const MAILS={gmail:['https://mail.google.com/mail/?view=cm&fs=1','to','su','body'],yahoo:['https://compose.mail.yahoo.com/?','to','subject','body'],office:['https://outlook.office.com/mail/deeplink/compose?','to','subject','body'],live:['https://outlook.live.com/mail/0/deeplink/compose?','to','subject','body']};
+/* the full address of a new, filled-in email; '' when it would be too long to open */
+function mailUrl(app,to,subject,body){const e=encodeURIComponent;if(app==='app'){const u='mailto:'+e(to).replace('%40','@')+'?subject='+e(subject)+'&body='+e(body.replace(/\n/g,'\r\n'));return u.length>1950?'':u}const m=MAILS[app];if(!m)return '';const u=m[0]+(m[0].endsWith('?')?'':'&')+m[1]+'='+e(to)+'&'+m[2]+'='+e(subject)+'&'+m[3]+'='+e(body);return u.length>7000?'':u}
+const mineTitle=()=>'My showings, '+nice(S.date);
+$('mailApp').onchange=()=>{B.mail=$('mailApp').value;saveB()};
+$('mailMe').onclick=()=>{if(!readyMe())return;if(!B.mail){toast('Choose your email first.');$('mailApp').focus();return}
+ const u=mailUrl(B.mail,B.email||'',mineTitle(),'Open this on your phone:\n\n'+myLink()+'\n\nThis link is for you, not your client. It includes your showing instructions and private notes.');
+ if(!u){richCopy('This day is too long to fill in by itself, so the link was copied. Paste it into a new email to yourself.');return}
+ const a=document.createElement('a');a.href=u;if(B.mail!=='app'){a.target='_blank';a.rel='noopener noreferrer'}document.body.append(a);a.click();a.remove();
+ $('mailMsg').textContent=B.mail==='app'?'If no email opened, this computer has no mail program set up. Choose Gmail, Yahoo or Outlook instead.':'A new email should be open in another tab, ready to send. If it is blank or missing, use Copy for email.'};
+async function richCopy(done){const l=myLink();try{const t=mineTitle();await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob(['<a href="'+esc(l)+'">'+esc(t)+'</a>'],{type:'text/html'}),'text/plain':new Blob([l],{type:'text/plain'})})]);toast(done)}catch(e){copy(l,done)}}
+$('copyRich').onclick=()=>readyMe()&&richCopy('Copied. Paste it into an email to yourself.');
 $('copyMe').onclick=()=>readyMe()&&copy(myLink(),'Private link copied. It has your showing instructions, so send it only to yourself.');
 const readyMe=()=>{if(!S.homes.length){toast('Add homes on the Plan tab first.');return false}if(!HOSTED){toast('This works in the live version, not in this preview.');return false}return true};
 const takePaste=()=>{if(linkIn($('paste').value))return -1;const L=$('paste').value.split(/\n/).map(x=>x.trim()).filter(Boolean);if(L.length){$('paste').value='';addHomes(L.map(x=>home(x)))}return L.length};
@@ -526,7 +539,7 @@ $('pdfFile').onchange=async e=>{const L=[...e.target.files];e.target.value='';le
 $('pdfs').onclick=e=>{const id=e.target.dataset.pdf;if(!id)return;PDFS=PDFS.filter(f=>f.id!==id);dbDo('readwrite',o=>o.delete(id)).catch(()=>{});drawPdfs()};
 $('sharePdf').onclick=async()=>{const files=PDFS.map(f=>new File([f.buf],f.name,{type:'application/pdf'}));if(!HOSTED||!navigator.canShare?.({files})){toast("This browser can't send files. On a computer, attach the PDFs to an email instead.");return}try{await navigator.share({files})}catch(e){if(e.name!=='AbortError')toast("The PDFs didn't send. Try sending fewer at once.")}};
 $('preview2').onclick=()=>drawClient(S.homes.length?pack():(()=>{const o=S;S=sample();const t=pack();S=o;return t})(),true);
-function drawSend(){loadPdfs();$('brandNudge').textContent=B.name?'':'Add your name, photo and logo on the Branding tab so your client page is yours.';$('msg').value=listText();linkInfo();prepShort()}
+function drawSend(){loadPdfs();$('mailApp').value=B.mail||'';$('brandNudge').textContent=B.name?'':'Add your name, photo and logo on the Branding tab so your client page is yours.';$('msg').value=listText();linkInfo();prepShort()}
 
 /* client page */
 function drawClient(T,prev){const team=T.k==='team',K='showing-notes-'+(team?'team-':'')+T.i,N=load(K,{}),R=team?['Loved it','Maybe','Not for them']:['Love it','Maybe','Not for us'],box=$('clientView');const b=readB(T.b),con=contact(b,T);paint(b,T,prev);document.title=team?'Showing schedule':'Your home tour';for(const s of ['plan','day','send','brand','saved','incoming'])$(s).hidden=true;$('nav').hidden=true;box.hidden=false;
